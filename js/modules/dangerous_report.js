@@ -1203,7 +1203,7 @@ let currentHhStep = 1;
       const isRead = isCancelled ? Boolean(data.readAt) : data.status === '已備查';
       const reviewStatus = isRead ? '已備查' : '未備查';
       let inspectionActions = '';
-      if (canFileInspectionCases() && !isRead) inspectionActions = `<button class="btn-record" type="button" data-case-no="${portalEscape(caseNo)}" onclick="if (markInspectionCaseRead(this.dataset.caseNo)) { closeVDialog(); renderView('caseSearch'); }">確認已讀</button>`;
+      if (canConfirmCaseRead() && !isRead) inspectionActions = `<button class="btn-record" type="button" data-case-no="${portalEscape(caseNo)}" onclick="if (markCaseRead(this.dataset.caseNo)) { closeVDialog(); renderView('caseSearch'); }">確認已讀</button>`;
       if (window.currentRole === 'inspection' && isRead && !isCancelled) inspectionActions = `<button class="btn-cancel-case" type="button" data-case-no="${portalEscape(caseNo)}" onclick="cancelHazardCase(this.dataset.caseNo)">取消</button>`;
       const doc = notice.document;
       const detailHtml = `<div class="case-detail-container report-detail" data-case-no="${portalEscape(caseNo)}">

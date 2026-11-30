@@ -3,7 +3,7 @@
  * ========================================================= */
 
     const caseCompanyKeyword = { inspection: '', admin: '' };
-    let inspectionFilingEnabled = false;
+    let caseFilingEnabled = false;
 
     var inspectionCaseCatalog = [
       { id: 'RW-115-09001', company: '大陸工程股份有限公司', unit: '大陸工程股份有限公司 (統包)', workName: '捷運環狀線地下段連續壁開挖作業', region: '新北市板橋區', workRange: '115/09/10 ~ 115/09/25', submitDate: '115/09/01', status: '待確認', scale: false },
@@ -32,23 +32,28 @@
       return `<span class="badge-status ${cls}">${status === '待確認' ? '未備查' : escCaseText(status)}</span>`;
     }
 
-    function canFileInspectionCases() {
-      return window.currentRole === 'inspection' && inspectionFilingEnabled;
+    function canConfirmCaseRead() {
+      return window.currentRole === 'admin' && caseFilingEnabled;
     }
 
-    function setInspectionFilingEnabled(enabled) {
-      if (window.currentRole !== 'inspection') return;
-      inspectionFilingEnabled = enabled === true;
-      const batchButton = document.getElementById('batchFileCases');
-      const switchStatus = document.getElementById('inspectionFilingStatus');
-      const filingHelp = document.getElementById('inspectionFilingHelp');
-      if (batchButton) batchButton.hidden = !inspectionFilingEnabled;
-      if (filingHelp) filingHelp.hidden = !inspectionFilingEnabled;
-      if (switchStatus) switchStatus.textContent = inspectionFilingEnabled ? '開啟' : '關閉';
+    function setCaseFilingEnabled(enabled) {
+      if (window.currentRole !== 'admin') return;
+      caseFilingEnabled = enabled === true;
+      const results = document.getElementById('case-search-results');
+      const batchActions = document.getElementById('caseFilingActions');
+      const switchStatus = document.getElementById('caseFilingStatus');
+      const filingHelp = document.getElementById('caseFilingHelp');
+      if (batchActions) batchActions.hidden = !caseFilingEnabled;
+      if (filingHelp) filingHelp.hidden = !caseFilingEnabled;
+      if (switchStatus) switchStatus.textContent = caseFilingEnabled ? '開啟' : '關閉';
+      if (results) {
+        results.innerHTML = getCaseSearchResultsHtml('admin');
+        updateSelectedCount();
+      }
     }
 
-    function markInspectionCaseRead(caseNo) {
-      if (!canFileInspectionCases()) return false;
+    function markCaseRead(caseNo) {
+      if (!canConfirmCaseRead()) return false;
       const row = inspectionCaseCatalog.find(item => item.id === caseNo);
       const detail = window.DEMO_HAZARD_CASES && window.DEMO_HAZARD_CASES[caseNo];
       const record = detail || row;
@@ -58,7 +63,7 @@
     }
 
     function applyInspectionCaseStatus(ids, status) {
-      if (status === '已備查' && !canFileInspectionCases()) return;
+      if (status === '已備查' && !canConfirmCaseRead()) return;
       ids.forEach(id => {
         const row = inspectionCaseCatalog.find(item => item.id === id);
         const detail = window.DEMO_HAZARD_CASES?.[id];
@@ -85,7 +90,7 @@
       const detail = window.DEMO_HAZARD_CASES?.[caseNo];
       const status = detail?.status || row?.status;
       if (!status || status === '取消') return false;
-      if (role === 'inspection' && status !== '已備查') { alert('請先確認已讀案件資料，再辦理取消。'); return false; }
+      if (role === 'inspection' && status !== '已備查') { alert('此案件尚未備查，請聯絡管理者。'); return false; }
       if (!confirm('確認取消通報案件【'+caseNo+'】？')) return false;
       applyInspectionCaseStatus([caseNo],'取消');
       if (document.querySelector('.case-detail-container')) closeVDialog();
@@ -97,11 +102,13 @@
       const role = window.currentRole || 'admin';
       const isCompany = role === 'company';
       const isInspection = role === 'inspection';
-      const isInspectionOrAdmin = isInspection || role === 'admin';
+      const isAdmin = role === 'admin';
+      const isInspectionOrAdmin = isInspection || isAdmin;
       const companyKeyword = caseCompanyKeyword[role] || '';
-      const canFileCases = canFileInspectionCases();
+      const canFileCases = canConfirmCaseRead();
+      const batchCountHtml = `<span id="batchSelectCountInfo" style="font-size: 14.5px; color:#64748b; margin-left:6px;">(已勾選 <b id="batchSelectCount" style="color:#0288d1;">0</b> 筆)</span>`;
 
-      // 事業單位可新增通報，勞檢機構可執行批次操作。
+      // 各角色依權限顯示新增、批次取消與改派，或備查操作。
       let topButtonsHtml = '';
       if (isCompany) {
         topButtonsHtml = `
@@ -122,10 +129,6 @@
         topButtonsHtml = `
           <div class="button-group-row" style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-              <button type="button" id="batchFileCases" class="btn-batch btn-batch-approve" ${canFileCases ? '' : 'hidden'} onclick="handleBatchAudit('備查')">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                批次標記已閱讀
-              </button>
               <button class="btn-batch btn-batch-cancel" onclick="handleBatchAudit('取消')" style="background:#64748b; color:#fff; border:none; padding:7px 16px; border-radius:6px; font-weight:600; font-size: 14.5px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; transition:background 0.2s;">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
                 批次取消
@@ -134,13 +137,25 @@
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline></svg>
                 批次改派
               </button>
-              <span id="batchSelectCountInfo" style="font-size: 14.5px; color:#64748b; margin-left:6px;">(已勾選 <b id="batchSelectCount" style="color:#0288d1;">0</b> 筆)</span>
+              ${batchCountHtml}
+            </div>
+          </div>
+        `;
+      } else if (isAdmin) {
+        topButtonsHtml = `
+          <div class="button-group-row" style="margin-bottom:14px; display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div id="caseFilingActions" ${canFileCases ? '' : 'hidden'} style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <button type="button" class="btn-batch btn-batch-approve" onclick="handleBatchAudit('備查')">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                批次標記已閱讀
+              </button>
+              ${batchCountHtml}
             </div>
             <label class="case-filing-switch">
               <input type="checkbox" autocomplete="off" role="switch" aria-label="備查功能" ${canFileCases ? 'checked' : ''}
-                onchange="setInspectionFilingEnabled(this.checked)">
+                onchange="setCaseFilingEnabled(this.checked)">
               <span>備查功能</span>
-              <span id="inspectionFilingStatus" class="case-filing-switch-status" aria-hidden="true">${canFileCases ? '開啟' : '關閉'}</span>
+              <span id="caseFilingStatus" class="case-filing-switch-status" aria-hidden="true">${canFileCases ? '開啟' : '關閉'}</span>
             </label>
           </div>
         `;
@@ -158,8 +173,8 @@
         </div>
 
         ${topButtonsHtml}
-        ${isInspection ? `
-          <p id="inspectionFilingHelp" style="margin:0 0 12px; color:#475569; font-size:14px;"
+        ${isAdmin ? `
+          <p id="caseFilingHelp" style="margin:0 0 12px; color:#475569; font-size:14px;"
             ${canFileCases ? '' : 'hidden'}>在案件詳情按「確認已讀」即可備查。</p>
         ` : ''}
 
@@ -382,10 +397,10 @@
         }
       };
 
-      // 勞檢機構專用：勾選欄位
-      const checkColTh = isInspection ? '<th style="width:40px; text-align:center;"><input type="checkbox" id="checkAllCases" onchange="toggleAllCases(this)" title="全選/取消全選" style="cursor:pointer; width:16px; height:16px;"></th>' : '';
+      const hasCaseSelection = isInspection || canConfirmCaseRead();
+      const checkColTh = hasCaseSelection ? '<th style="width:40px; text-align:center;"><input type="checkbox" id="checkAllCases" onchange="toggleAllCases(this)" title="全選/取消全選" style="cursor:pointer; width:16px; height:16px;"></th>' : '';
       const checkColTd = (caseNo, explicitStatus) => {
-        if (!isInspection) return '';
+        if (!hasCaseSelection) return '';
         let st = explicitStatus;
         if (!st) {
           const caseData = getHazardCaseData(caseNo);
@@ -407,7 +422,7 @@
         ${isInspectionOrAdmin ? `<p id="case-search-summary" class="case-search-summary" tabindex="-1">
           ${selectedCompany ? `「${escCaseText(selectedCompany)}」的相關案件` : '全部案件'}，共 ${rows.length} 筆
         </p>` : ''}
-        <!-- 案件列表: [勾選(勞檢), 案件編號, (事業單位, 作業單位), 作業名稱, 所在地區, 作業日起迄, 通報日, 狀態, 操作] -->
+        <!-- 案件列表: [勾選, 案件編號, (事業單位, 作業單位), 作業名稱, 所在地區, 作業日起迄, 通報日, 狀態, 操作] -->
         <div class="v-table-wrap" id="case-list-wrap">
           <table class="v-table">
             <thead>
@@ -444,7 +459,7 @@
                     ${actionButtons(row.id, row.status)}
                   </td>
                 </tr>`;
-              }).join('') || `<tr><td class="v-table-center" colspan="${isInspection ? 10 : isAdmin ? 9 : 7}">查無符合條件的通報案件。</td></tr>`}
+              }).join('') || `<tr><td class="v-table-center" colspan="${(isInspectionOrAdmin ? 9 : 7) + Number(hasCaseSelection)}">查無符合條件的通報案件。</td></tr>`}
             </tbody>
           </table>
           ${!isInspectionOrAdmin && rows.length ? `
@@ -482,8 +497,10 @@
     }
 
     function handleBatchAudit(actionType) {
-      if (window.currentRole !== 'inspection' || !['備查', '取消'].includes(actionType)) return;
-      if (actionType === '備查' && !canFileInspectionCases()) return;
+      const canRunAction = actionType === '備查'
+        ? canConfirmCaseRead()
+        : actionType === '取消' && window.currentRole === 'inspection';
+      if (!canRunAction) return;
       const checked = document.querySelectorAll('.case-checkbox:checked');
       if (checked.length === 0) {
         alert('請先勾選欲批次【' + actionType + '】的通報案件！');
@@ -617,7 +634,7 @@ window.getCaseSearchViewHtml = getCaseSearchViewHtml;
 window.toggleAllCases = toggleAllCases;
 window.updateSelectedCount = updateSelectedCount;
 window.handleBatchAudit = handleBatchAudit;
-window.setInspectionFilingEnabled = setInspectionFilingEnabled;
+window.setCaseFilingEnabled = setCaseFilingEnabled;
 window.cancelHazardCase = cancelHazardCase;
 window.openBatchReassignDialog = openBatchReassignDialog;
 window.submitBatchReassign = submitBatchReassign;
