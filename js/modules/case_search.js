@@ -3,6 +3,20 @@
  * ========================================================= */
 
     const caseCompanyKeyword = { inspection: '', admin: '' };
+    const inspectionFilterFields = {
+      type: 'caseTypeFilter',
+      workStart: 'caseWorkStart',
+      workEnd: 'caseWorkEnd',
+      reportStart: 'caseRptStart',
+      reportEnd: 'caseRptEnd',
+      region: 'caseRegionFilter',
+      workName: 'caseWorkNameFilter',
+      contractor: 'caseContractorFilter',
+      sort: 'caseSortFilter'
+    };
+    const caseSortFields = { '案件編號': 'id', '事業單位': 'company', '作業單位': 'unit' };
+    const caseTypeNames = { hazard: '危險作業通報', scale: '一定規模以上工程通報' };
+    let inspectionCaseFilters = {};
     let caseFilingEnabled = false;
 
     var inspectionCaseCatalog = [
@@ -97,6 +111,8 @@
       const isInspectionOrAdmin = isInspection || isAdmin;
       const companyKeyword = caseCompanyKeyword[role] || '';
       const canFileCases = canConfirmCaseRead();
+      const filters = isInspection ? inspectionCaseFilters : {};
+      const selected = (key, value) => filters[key] === value ? ' selected' : '';
       const batchCountHtml = `<span id="batchSelectCountInfo" style="font-size: 14.5px; color:#64748b; margin-left:6px;">(已勾選 <b id="batchSelectCount" style="color:#0288d1;">0</b> 筆)</span>`;
 
       // 各角色依權限顯示新增、批次取消與改派，或備查操作。
@@ -181,93 +197,86 @@
               <button type="submit" class="btn-search">查詢相關案件</button>
             </form>
           ` : ''}
-          <div class="search-filter-fields">
-            <!-- 作業日起迄 (套用 hhCalendarPopup) -->
-            <div class="search-filter-item">
-              <span class="label">作業日起迄：</span>
-              <div onclick="openHhCalendarPopup(this, { startId: 'caseWorkStart', endId: 'caseWorkEnd', displayId: 'caseWorkDateVal', placeholder: '全部作業期間' })" 
-                   style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:7px 12px; cursor:pointer; font-size: 15px; color:#1e293b; min-width:220px; user-select:none; transition:border-color 0.2s;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                <span id="caseWorkDateVal" style="color:#64748b;">全部作業期間</span>
+          <form onsubmit="event.preventDefault(); applyInspectionCaseFilters()">
+            <div class="search-filter-fields">
+              ${isInspection ? `
+              <div class="search-filter-item">
+                <label for="caseTypeFilter">通報類型：</label>
+                <select class="v-select" id="caseTypeFilter" style="padding:7px 12px; font-size:15px;">
+                  <option value="">全部通報類型</option>
+                  ${Object.entries(caseTypeNames).map(([value, label]) => `<option value="${value}"${selected('type', value)}>${label}</option>`).join('')}
+                </select>
               </div>
-              <input type="hidden" id="caseWorkStart" value="">
-              <input type="hidden" id="caseWorkEnd" value="">
-            </div>
-
-            <!-- 通報日起迄 (套用 hhCalendarPopup) -->
-            <div class="search-filter-item">
-              <span class="label">通報日起迄：</span>
-              <div onclick="openHhCalendarPopup(this, { startId: 'caseRptStart', endId: 'caseRptEnd', displayId: 'caseRptDateVal', placeholder: '全部通報期間' })" 
-                   style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:7px 12px; cursor:pointer; font-size: 15px; color:#1e293b; min-width:220px; user-select:none; transition:border-color 0.2s;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                <span id="caseRptDateVal" style="color:#64748b;">全部通報期間</span>
+              ` : ''}
+              <!-- 作業日起迄 (套用 hhCalendarPopup) -->
+              <div class="search-filter-item">
+                <span class="label">作業日起迄：</span>
+                <div onclick="openHhCalendarPopup(this, { startId: 'caseWorkStart', endId: 'caseWorkEnd', displayId: 'caseWorkDateVal', placeholder: '全部作業期間' })"
+                     style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:7px 12px; cursor:pointer; font-size: 15px; color:#1e293b; min-width:220px; user-select:none; transition:border-color 0.2s;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                  <span id="caseWorkDateVal" style="color:#64748b;">${filters.workStart && filters.workEnd ? escCaseText(filters.workStart + ' ～ ' + filters.workEnd) : '全部作業期間'}</span>
+                </div>
+                <input type="hidden" id="caseWorkStart" value="${escCaseText(filters.workStart)}">
+                <input type="hidden" id="caseWorkEnd" value="${escCaseText(filters.workEnd)}">
               </div>
-              <input type="hidden" id="caseRptStart" value="">
-              <input type="hidden" id="caseRptEnd" value="">
+
+              <!-- 通報日起迄 (套用 hhCalendarPopup) -->
+              <div class="search-filter-item">
+                <span class="label">通報日起迄：</span>
+                <div onclick="openHhCalendarPopup(this, { startId: 'caseRptStart', endId: 'caseRptEnd', displayId: 'caseRptDateVal', placeholder: '全部通報期間' })"
+                     style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:7px 12px; cursor:pointer; font-size: 15px; color:#1e293b; min-width:220px; user-select:none; transition:border-color 0.2s;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                  <span id="caseRptDateVal" style="color:#64748b;">${filters.reportStart && filters.reportEnd ? escCaseText(filters.reportStart + ' ～ ' + filters.reportEnd) : '全部通報期間'}</span>
+                </div>
+                <input type="hidden" id="caseRptStart" value="${escCaseText(filters.reportStart)}">
+                <input type="hidden" id="caseRptEnd" value="${escCaseText(filters.reportEnd)}">
+              </div>
+
+              <!-- 所在地區 (縣市) -->
+              <div class="search-filter-item">
+                <label for="caseRegionFilter">所在地區(縣市)：</label>
+                <select class="v-select" id="caseRegionFilter" style="min-width:140px; padding:7px 12px; font-size: 15px;">
+                  <option value="">全部縣市</option>
+                  ${[
+                    '台北市', '新北市', '桃園市', '台中市', '台南市', '高雄市', '基隆市',
+                    '新竹市', '新竹縣', '苗栗縣', '彰化縣', '南投縣', '雲林縣', '嘉義市',
+                    '嘉義縣', '屏東縣', '宜蘭縣', '花蓮縣', '台東縣', '澎湖縣', '金門縣',
+                    '連江縣'
+                  ].map(city => `<option value="${city}"${selected('region', city)}>${city}</option>`).join('')}
+                </select>
+              </div>
+
+              <!-- 作業名稱 -->
+              <div class="search-filter-item">
+                <label for="caseWorkNameFilter">作業名稱：</label>
+                <input type="text" class="v-input" id="caseWorkNameFilter" value="${escCaseText(filters.workName)}" placeholder="請輸入作業名稱關鍵字" style="width:210px; padding:7px 12px; font-size: 15px;">
+              </div>
+              ${isInspectionOrAdmin ? `
+              <!-- 作業單位 -->
+              <div class="search-filter-item">
+                <label for="caseContractorFilter">作業單位：</label>
+                <input type="text" class="v-input" id="caseContractorFilter" value="${escCaseText(filters.contractor)}" placeholder="請輸入作業單位" style="width:210px; padding:7px 12px; font-size: 15px;">
+              </div>
+
+              <!-- 排序 [案件編號, 事業單位, 作業單位] -->
+              <div class="search-filter-item">
+                <label for="caseSortFilter">排序：</label>
+                <select class="v-select" id="caseSortFilter" style="min-width:140px; padding:7px 12px; font-size: 15px;">
+                  ${Object.keys(caseSortFields).map(label => `<option value="${label}"${selected('sort', label)}>${label}</option>`).join('')}
+                </select>
+              </div>
+              ` : ''}
             </div>
 
-            <!-- 所在地區 (縣市) -->
-            <div class="search-filter-item">
-              <span class="label">所在地區(縣市)：</span>
-              <select class="v-select" style="min-width:140px; padding:7px 12px; font-size: 15px;">
-                <option value="">全部縣市</option>
-                <option value="台北市">台北市</option>
-                <option value="新北市">新北市</option>
-                <option value="桃園市">桃園市</option>
-                <option value="台中市">台中市</option>
-                <option value="台南市">台南市</option>
-                <option value="高雄市">高雄市</option>
-                <option value="基隆市">基隆市</option>
-                <option value="新竹市">新竹市</option>
-                <option value="新竹縣">新竹縣</option>
-                <option value="苗栗縣">苗栗縣</option>
-                <option value="彰化縣">彰化縣</option>
-                <option value="南投縣">南投縣</option>
-                <option value="雲林縣">雲林縣</option>
-                <option value="嘉義市">嘉義市</option>
-                <option value="嘉義縣">嘉義縣</option>
-                <option value="屏東縣">屏東縣</option>
-                <option value="宜蘭縣">宜蘭縣</option>
-                <option value="花蓮縣">花蓮縣</option>
-                <option value="台東縣">台東縣</option>
-                <option value="澎湖縣">澎湖縣</option>
-                <option value="金門縣">金門縣</option>
-                <option value="連江縣">連江縣</option>
-              </select>
+            <!-- 查詢與重設按鈕：固定在區塊下方置中 -->
+            <div class="search-filter-actions">
+              <button type="submit" class="btn-search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                搜尋
+              </button>
+              <button type="button" class="btn-reset" onclick="resetCaseSearch()">重設</button>
             </div>
-
-            <!-- 作業名稱 -->
-            <div class="search-filter-item">
-              <span class="label">作業名稱：</span>
-              <input type="text" class="v-input" placeholder="請輸入作業名稱關鍵字" style="width:210px; padding:7px 12px; font-size: 15px;">
-            </div>
-            ${isInspectionOrAdmin ? `
-            <!-- 作業單位 -->
-            <div class="search-filter-item">
-              <span class="label">作業單位：</span>
-              <input type="text" class="v-input" id="caseContractorFilter" placeholder="請輸入作業單位" style="width:210px; padding:7px 12px; font-size: 15px;">
-            </div>
-
-            <!-- 排序 [案件編號, 事業單位, 作業單位] -->
-            <div class="search-filter-item">
-              <span class="label">排序：</span>
-              <select class="v-select" id="caseSortFilter" style="min-width:140px; padding:7px 12px; font-size: 15px;">
-                <option value="案件編號">案件編號</option>
-                <option value="事業單位">事業單位</option>
-                <option value="作業單位">作業單位</option>
-              </select>
-            </div>
-            ` : ''}
-          </div>
-
-          <!-- 查詢與重設按鈕：固定在區塊下方置中 -->
-          <div class="search-filter-actions">
-            <button class="btn-search">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              搜尋
-            </button>
-            <button class="btn-reset" onclick="resetCaseSearch()">重設</button>
-          </div>
+          </form>
         </div>
 
         <div id="case-search-results">${getCaseSearchResultsHtml(role)}</div>
@@ -285,38 +294,98 @@
       if (!results || !input || (role !== 'inspection' && role !== 'admin')) return;
 
       caseCompanyKeyword[role] = keyword.trim();
+      if (role === 'inspection') {
+        inspectionCaseFilters = Object.fromEntries(Object.entries(inspectionFilterFields).map(([key, id]) => [
+          key, document.getElementById(id)?.value.trim() || ''
+        ]));
+      }
       input.value = caseCompanyKeyword[role];
       results.innerHTML = getCaseSearchResultsHtml(role);
       updateSelectedCount();
       document.getElementById('case-search-summary')?.focus();
     }
 
+    function applyInspectionCaseFilters() {
+      if (window.currentRole !== 'inspection') return;
+      const input = document.getElementById('caseCompanyFilter');
+      if (input) searchCasesByCompany(input.value);
+    }
+
     function resetCaseSearch() {
       const role = window.currentRole || 'admin';
       if (role === 'inspection' || role === 'admin') caseCompanyKeyword[role] = '';
+      if (role === 'inspection') inspectionCaseFilters = {};
       renderView('caseSearch');
       document.getElementById('caseCompanyFilter')?.focus();
+    }
+
+    function caseDateKey(value) {
+      const match = /^(\d{1,4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(value ?? '');
+      if (!match) return '';
+      const [, year, month, day] = match;
+      const gregorianYear = year.length < 4 ? Number(year) + 1911 : Number(year);
+      return `${String(gregorianYear).padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    }
+
+    function getInspectionFilteredCases(filters) {
+      const { type, workStart, workEnd, reportStart, reportEnd, region, workName, contractor, sort } = filters;
+      const rows = inspectionCaseCatalog.filter(row => {
+        if (type && type !== (row.scale ? 'scale' : 'hazard')) return false;
+        if (region && !row.region?.replace(/臺/g, '台').startsWith(region)) return false;
+        if (workName && !row.workName?.toLowerCase().includes(workName.toLowerCase())) return false;
+        if (contractor && !row.unit?.toLowerCase().includes(contractor.toLowerCase())) return false;
+        if (workStart || workEnd) {
+          const [start, end = start] = (row.workRange || '').split(/\s*~\s*/).map(caseDateKey);
+          if (!start || (workStart && (end || start) < workStart) || (workEnd && start > workEnd)) return false;
+        }
+        if (reportStart || reportEnd) {
+          const submitted = caseDateKey(row.submitDate);
+          if (!submitted || (reportStart && submitted < reportStart) || (reportEnd && submitted > reportEnd)) return false;
+        }
+        return true;
+      });
+      const sortField = caseSortFields[sort];
+      if (sortField) rows.sort((a, b) => String(a[sortField] ?? '').localeCompare(String(b[sortField] ?? ''), 'zh-TW', { numeric: true }));
+      return rows;
+    }
+
+    function getCaseSearchResult(role) {
+      const rows = role === 'inspection' ? getInspectionFilteredCases(inspectionCaseFilters) : inspectionCaseCatalog;
+      const keyword = caseCompanyKeyword[role] || '';
+      if (!keyword) return { keyword, matchingCompanies: [], selectedCompany: '', rows };
+      const searchText = keyword.toLowerCase();
+      const matchingCompanies = [...new Set(rows.flatMap(getCaseCompanyNames))]
+        .filter(name => name.toLowerCase().includes(searchText));
+      const exactCompany = inspectionCaseCatalog.some(row => getCaseCompanyNames(row).includes(keyword));
+      const selectedCompany = exactCompany ? keyword : matchingCompanies.length === 1 ? matchingCompanies[0] : '';
+      return {
+        keyword, matchingCompanies, selectedCompany,
+        rows: selectedCompany ? rows.filter(row => getCaseCompanyNames(row).includes(selectedCompany)) : []
+      };
+    }
+
+    function getCaseSearchSummaryHtml(role, message, hasRows = false) {
+      return `
+        <div class="case-results-header">
+          <p id="case-search-summary" class="case-search-summary" tabindex="-1">${message}</p>
+          ${role === 'inspection' ? `
+            <button type="button" class="btn-reset case-download-csv" ${hasRows ? '' : 'disabled'}
+              onclick="downloadInspectionCasesCsv()">下載 CSV</button>
+          ` : ''}
+        </div>`;
     }
 
     function getCaseSearchResultsHtml(role) {
       const isInspection = role === 'inspection';
       const isAdmin = role === 'admin';
       const isInspectionOrAdmin = isInspection || isAdmin;
-      const keyword = caseCompanyKeyword[role] || '';
-      const searchText = keyword.toLowerCase();
-      const matchingCompanies = keyword
-        ? [...new Set(inspectionCaseCatalog.flatMap(getCaseCompanyNames))]
-          .filter(name => name.toLowerCase().includes(searchText))
-        : [];
-      const selectedCompany = matchingCompanies.find(name => name === keyword)
-        || (matchingCompanies.length === 1 ? matchingCompanies[0] : '');
+      const { keyword, matchingCompanies, selectedCompany, rows } = getCaseSearchResult(role);
       if (keyword && !selectedCompany) {
+        const message = matchingCompanies.length
+          ? `找到 ${matchingCompanies.length} 家符合「${escCaseText(keyword)}」的公司或單位，請選擇一家查看案件。`
+          : `找不到符合「${escCaseText(keyword)}」的公司或單位。`;
         return `
-          <p id="case-search-summary" class="case-search-summary" tabindex="-1">
-            ${matchingCompanies.length
-              ? `找到 ${matchingCompanies.length} 家符合「${escCaseText(keyword)}」的公司或單位，請選擇一家查看案件。`
-              : `找不到符合「${escCaseText(keyword)}」的公司或單位。`}
-          </p>
+          ${getCaseSearchSummaryHtml(role, message)}
           ${matchingCompanies.length ? `
             <ul class="case-company-matches">
               ${matchingCompanies.sort((a, b) => a.localeCompare(b, 'zh-TW')).map(name => `
@@ -326,9 +395,6 @@
             </ul>` : ''}
         `;
       }
-      const rows = selectedCompany
-        ? inspectionCaseCatalog.filter(row => getCaseCompanyNames(row).includes(selectedCompany))
-        : inspectionCaseCatalog;
 
       // 操作欄位按鈕：
       // - 勞檢機構: [審核, 檢視]
@@ -398,10 +464,12 @@
         return `<td style="text-align:center;"><input type="checkbox" class="case-checkbox" value="${caseNo}" onchange="updateSelectedCount()" style="cursor:pointer; width:16px; height:16px;"></td>`;
       };
 
+      const hasFilters = isInspection && Object.entries(inspectionCaseFilters).some(([key, value]) => key !== 'sort' && value);
+      const resultLabel = selectedCompany
+        ? `「${escCaseText(selectedCompany)}」的相關案件`
+        : hasFilters ? '篩選結果' : '全部案件';
       return `
-        ${isInspectionOrAdmin ? `<p id="case-search-summary" class="case-search-summary" tabindex="-1">
-          ${selectedCompany ? `「${escCaseText(selectedCompany)}」的相關案件` : '全部案件'}，共 ${rows.length} 筆
-        </p>` : ''}
+        ${isInspectionOrAdmin ? getCaseSearchSummaryHtml(role, `${resultLabel}，共 ${rows.length} 筆`, rows.length > 0) : ''}
         <!-- 案件列表: [勾選, 案件編號, (事業單位, 作業單位), 作業名稱, 所在地區, 作業日起迄, 通報日, 操作] -->
         <div class="v-table-wrap" id="case-list-wrap">
           <table class="v-table">
@@ -420,7 +488,7 @@
             <tbody>
               ${rows.map(row => {
                 const scaleBadge = row.scale
-                  ? ' <span style="background:#e0f2fe; color:#0369a1; font-size: 13.5px; padding:2px 8px; border-radius:4px; font-weight:600; margin-left:6px;">一定規模</span>'
+                  ? ' <span style="display:inline-block; white-space:nowrap; background:#e0f2fe; color:#0369a1; font-size: 13.5px; padding:2px 8px; border-radius:4px; font-weight:600; margin-left:6px;">一定規模</span>'
                   : '';
                 const orgCols = isInspectionOrAdmin
                   ? `<td><strong>${escCaseText(row.company)}</strong></td><td>${escCaseText(row.unit)}</td>`
@@ -452,6 +520,39 @@
       `;
     }
 
+
+    function createInspectionCasesCsv(rows) {
+      const content = [
+        ['案件編號', '通報類型', '事業單位', '作業單位', '作業名稱', '所在地區', '作業日起迄', '通報日'],
+        ...rows.map(row => [
+          row.id, caseTypeNames[row.scale ? 'scale' : 'hazard'], row.company, row.unit,
+          row.workName, row.region, row.workRange, row.submitDate
+        ])
+      ];
+      const csvCell = value => {
+        const text = String(value ?? '');
+        const safeText = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/.test(text) ? "'" + text : text;
+        return '"' + safeText.replace(/"/g, '""') + '"';
+      };
+      return '\uFEFF' + content.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+    }
+
+    function downloadInspectionCasesCsv() {
+      if (window.currentRole !== 'inspection') return;
+      const { rows } = getCaseSearchResult('inspection');
+      if (!rows.length) return;
+
+      const blob = new Blob([createInspectionCasesCsv(rows)], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+      link.href = url;
+      link.download = `通報案件查詢-${today}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
 
     function toggleAllCases(masterCheckbox) {
       const checkboxes = document.querySelectorAll('.case-checkbox');
@@ -617,4 +718,6 @@ window.cancelHazardCase = cancelHazardCase;
 window.openBatchReassignDialog = openBatchReassignDialog;
 window.submitBatchReassign = submitBatchReassign;
 window.searchCasesByCompany = searchCasesByCompany;
+window.applyInspectionCaseFilters = applyInspectionCaseFilters;
+window.downloadInspectionCasesCsv = downloadInspectionCasesCsv;
 window.resetCaseSearch = resetCaseSearch;

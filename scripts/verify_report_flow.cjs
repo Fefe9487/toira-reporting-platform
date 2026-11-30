@@ -164,6 +164,50 @@ test('按單位查詢涵蓋事業與作業單位，保留單筆案件且可重�
   assert.deepEqual(rowIds(ctx.getCaseSearchViewHtml()),Array.from(catalog,row=>row.id));
 });
 
+test('勞檢可組合通報類型、公司和作業日期，並匯出相同的案件',()=>{
+  const {ctx, element}=session();
+  ctx.window.currentRole='inspection';
+  const result=()=>ctx.getCaseSearchResult('inspection');
+  const ids=()=>Array.from(result().rows,row=>row.id);
+  element('caseTypeFilter').value='scale';
+  element('caseCompanyFilter').value='大安建設股份有限公司';
+  element('caseWorkStart').value='2026-12-01';
+  element('caseWorkEnd').value='2026-12-02';
+  element('caseRptStart').value='2026-09-05';
+  element('caseRptEnd').value='2026-09-05';
+  element('caseRegionFilter').value='台北市';
+  ctx.applyInspectionCaseFilters();
+  assert.deepEqual(ids(),['SC-115-09005']);
+  const csv=ctx.createInspectionCasesCsv(result().rows);
+  assert.equal(csv.charCodeAt(0),0xfeff);
+  assert.equal(csv.trimEnd().split('\r\n').length,2);
+  assert.match(csv,/"SC-115-09005","一定規模以上工程通報"/);
+  assert.doesNotMatch(csv,/未備查|已備查|RW-115/);
+
+  element('caseRegionFilter').value='新北市';
+  assert.deepEqual(ids(),['SC-115-09005']);
+  ctx.applyInspectionCaseFilters();
+  assert.deepEqual(ids(),[]);
+  assert.match(element('case-search-results').innerHTML,/case-download-csv" disabled/);
+  ctx.resetCaseSearch();
+  assert.equal(ids().length,7);
+
+  element('caseCompanyFilter').value='';
+  element('caseRegionFilter').value='';
+  element('caseWorkStart').value='';
+  element('caseWorkEnd').value='';
+  element('caseRptStart').value='';
+  element('caseRptEnd').value='';
+  element('caseTypeFilter').value='hazard';
+  element('caseWorkNameFilter').value='吊裝';
+  element('caseContractorFilter').value='遠東';
+  ctx.applyInspectionCaseFilters();
+  assert.deepEqual(ids(),['RW-115-09007']);
+  const quotedCsv=ctx.createInspectionCasesCsv([{company:'含"引號",公司',workName:' =內容'}]);
+  assert.ok(quotedCsv.includes('"含""引號"",公司"'));
+  assert.ok(quotedCsv.includes('"\x27 =內容"'));
+});
+
 test('編輯保留各次通知快照，且快照不遞迴夾帶歷史紀錄',()=>{
   const s=session();
   for (const name of ['validateHhWorkInfo','validateHhWorkSelection','validateHhRiskAssessment','validateHhNotificationEmail']) s.ctx[name]=()=>true;

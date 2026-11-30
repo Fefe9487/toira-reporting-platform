@@ -680,6 +680,17 @@
         gap: 6px;
       }
     }
+    .case-results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+    .case-download-csv:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .case-search-summary {
       margin: 0;
       color: #334155;
