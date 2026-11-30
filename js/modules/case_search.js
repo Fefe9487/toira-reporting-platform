@@ -2,16 +2,14 @@
  * case_search.js - 通報案件查詢、批次審核與改派管轄單位
  * ========================================================= */
 
-    var mergeScanActive = false;
-    var mergeScanMode = '';
-    var openMergeGroups = new Set();
+    const caseCompanyKeyword = { inspection: '', admin: '' };
 
     var inspectionCaseCatalog = [
-      { id: 'RW-115-09001', company: '台灣營造工程股份有限公司', unit: '遠東基礎工程股份有限公司', workName: '捷運環狀線地下段連續壁開挖作業', region: '新北市板橋區', workRange: '115/09/10 ~ 115/09/25', submitDate: '115/09/01', status: '待確認', scale: false },
-      { id: 'RW-115-09002', company: '宏達重工實業股份有限公司', unit: '日勝吊裝工程行', workName: '高鐵特區商辦外牆帷幕高空吊裝作業', region: '台中市西屯區', workRange: '115/09/15 ~ 115/09/18', submitDate: '115/09/02', status: '已備查', scale: false },
-      { id: 'RW-115-09003', company: '長茂化學工業股份有限公司', unit: '國統環保清潔工程行', workName: '化學儲槽局限空間內部清掃作業', region: '高雄市小港區', workRange: '115/09/20 ~ 115/09/22', submitDate: '115/09/03', status: '待確認', scale: false },
-      { id: 'RW-115-09004', company: '明通精密電子股份有限公司', unit: '大發鋼構起重行', workName: '既有廠房鋼構屋頂太陽能板拆卸作業', region: '桃園市龜山區', workRange: '115/09/05 ~ 115/09/10', submitDate: '115/08/28', status: '取消', scale: false },
-      { id: 'SC-115-09005', company: '富邦建設股份有限公司', unit: '大陸工程股份有限公司', workName: '大安區復興段集合住宅新建工程', region: '台北市大安區', workRange: '115/09/25 ~ 116/03/31', submitDate: '115/09/05', status: '待確認', scale: true },
+      { id: 'RW-115-09001', company: '大陸工程股份有限公司', unit: '大陸工程股份有限公司 (統包)', workName: '捷運環狀線地下段連續壁開挖作業', region: '新北市板橋區', workRange: '115/09/10 ~ 115/09/25', submitDate: '115/09/01', status: '待確認', scale: false },
+      { id: 'RW-115-09002', company: '宏達工程帷幕實業股份有限公司', unit: '宏達工程帷幕實業股份有限公司', workName: '高鐵特區商辦外牆帷幕高空吊裝作業', region: '台中市西屯區', workRange: '115/09/15 ~ 115/09/18', submitDate: '115/09/02', status: '已備查', scale: false },
+      { id: 'RW-115-09003', company: '台塑石化股份有限公司小港廠', unit: '信託機電工程股份有限公司', workName: '化學儲槽局限空間內部清掃作業', region: '高雄市小港區', workRange: '115/09/20 ~ 115/09/22', submitDate: '115/09/03', status: '待確認', scale: false },
+      { id: 'RW-115-09004', company: '正隆營造事業有限公司', unit: '正隆營造事業有限公司', workName: '既有廠房鋼構屋頂太陽能板拆卸作業', region: '桃園市龜山區', workRange: '115/09/05 ~ 115/09/10', submitDate: '115/08/28', status: '取消', scale: false },
+      { id: 'SC-115-09005', company: '大安建設股份有限公司', unit: '大安建設股份有限公司 (統包)', workName: '大安區復興段集合住宅新建工程', region: '台北市大安區', workRange: '115/09/25 ~ 116/03/31', submitDate: '115/09/05', status: '待確認', scale: true },
       { id: 'RW-115-09006', company: '台灣營造工程股份有限公司', unit: '日勝吊裝工程行', workName: '板橋文化路外牆吊掛塗裝作業', region: '新北市板橋區', workRange: '115/09/12 ~ 115/09/20', submitDate: '115/09/06', status: '待確認', scale: false },
       { id: 'RW-115-09007', company: '宏達重工實業股份有限公司', unit: '遠東基礎工程股份有限公司', workName: '西屯廠房鋼構吊裝作業', region: '台中市南屯區', workRange: '115/09/16 ~ 115/09/28', submitDate: '115/09/07', status: '待確認', scale: false }
     ];
@@ -31,83 +29,6 @@
         '取消': 'badge-cancel'
       }[status] || 'badge-audit';
       return `<span class="badge-status ${cls}">${status === '待確認' ? '未備查' : escCaseText(status)}</span>`;
-    }
-
-    function computeInspectionMergeGroups(cases, mode) {
-      const map = {};
-      cases.forEach(c => {
-        const key = (mode === 'unit' ? c.unit : c.company || '').trim();
-        if (!key) return;
-        if (!map[key]) map[key] = [];
-        map[key].push(c.id);
-      });
-      const groupMeta = {};
-      let n = 1;
-      Object.entries(map).forEach(([key, ids]) => {
-        if (ids.length < 2) return;
-        const gid = 'MG-' + String(n++).padStart(3, '0');
-        groupMeta[gid] = { key, ids, mode };
-      });
-      return groupMeta;
-    }
-
-    function renderInspectionMergePanelHtml() {
-      const cases = inspectionCaseCatalog;
-      const modeLabel = mergeScanMode === 'unit' ? '作業單位' : '事業單位';
-      const groupMeta = computeInspectionMergeGroups(cases, mergeScanMode);
-      const groups = Object.entries(groupMeta);
-      if (!groups.length) {
-        return `<div id="merge-tree-panel" class="merge-tree"><p style="color:#64748b; margin:0;">目前沒有可整併的群組（需至少 2 筆相同${modeLabel}）。</p></div>`;
-      }
-      const validIds = new Set(groups.map(([gid]) => gid));
-      openMergeGroups = new Set([...openMergeGroups].filter(gid => validIds.has(gid)));
-      const body = groups.map(([gid, meta]) => {
-        const isOpen = openMergeGroups.has(gid);
-        const pendingCount = meta.ids.filter(id => {
-          const row = cases.find(x => x.id === id);
-          return row && row.status === '待確認';
-        }).length;
-        const children = meta.ids.map((id, idx) => {
-          const row = cases.find(x => x.id === id);
-          if (!row) return '';
-          const canCheck = row.status === '待確認';
-          return `<div class="merge-child" data-case-id="${escCaseText(row.id)}">
-            <input type="checkbox" class="merge-case-check" value="${escCaseText(row.id)}" ${canCheck ? '' : 'disabled'} onclick="event.stopPropagation()">
-            <div class="merge-child-body" onclick="event.stopPropagation(); openHazardCaseDetail('${escCaseText(row.id)}')">
-              <strong>#${idx + 1}</strong>　<strong>${escCaseText(row.id)}</strong>　${escCaseText(row.workName)}　${escCaseText(row.submitDate)}　${escCaseText(row.region)}
-              　作業單位：${escCaseText(row.unit)}　事業：${escCaseText(row.company)}　${caseStatusBadgeHtml(row.status)}
-            </div>
-          </div>`;
-        }).join('');
-        return `<div class="merge-group${isOpen ? ' open' : ''}" id="merge-group-${gid}">
-          <div class="merge-group-head" onclick="toggleMergeGroup('${gid}')">
-            <span class="tree-toggle">▸</span>
-            <span>${gid}</span>
-            <span>${modeLabel}：${escCaseText(meta.key)}</span>
-            <span style="color:#64748b; font-weight:normal;">共 ${meta.ids.length} 筆${pendingCount ? `（待確認 ${pendingCount}）` : ''}</span>
-            <span class="merge-group-actions">
-              <button type="button" class="btn-batch btn-batch-approve" ${pendingCount ? '' : 'disabled'} onclick="event.stopPropagation(); confirmMergeGroup('${gid}')">整組標記已閱讀</button>
-            </span>
-          </div>
-          <div class="merge-group-body">${children}</div>
-        </div>`;
-      }).join('');
-      return `<div id="merge-tree-panel" class="merge-tree">
-        <h3 style="margin:0 0 12px; font-size:16px; color:#0f172a;">整併結果（依${modeLabel}）— 點選群組展開細項</h3>
-        <div class="merge-toolbar">
-          <button type="button" class="btn-batch" style="background:#334155; color:#ffffff;" onclick="selectAllMergePending(true)">勾選全部待確認</button>
-          <button type="button" class="btn-batch" style="background:#64748b; color:#ffffff;" onclick="selectAllMergePending(false)">取消勾選</button>
-          <button type="button" class="btn-batch btn-batch-approve" onclick="handleBatchAudit('備查')">批次標記勾選案件已閱讀</button>
-        </div>
-        ${body}
-      </div>`;
-    }
-
-    function getCheckedCaseBoxes() {
-      if (mergeScanActive && document.getElementById('merge-tree-panel')) {
-        return document.querySelectorAll('.merge-case-check:checked');
-      }
-      return document.querySelectorAll('.case-checkbox:checked');
     }
 
     function markInspectionCaseRead(caseNo) {
@@ -155,35 +76,14 @@
       return true;
     }
 
-    function mergeScanToolbarHtml() {
-      return `
-        <div class="merge-scan-toolbar" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-          <span style="font-size:14px; font-weight:700; color:#0f766e;">自動彙總</span>
-          <button type="button" class="btn-batch btn-merge-scan${mergeScanActive && mergeScanMode === 'unit' ? ' active' : ''}" style="background:#0f766e; color:#ffffff;" onclick="mergeScanByUnit()">合併掃描：作業單位</button>
-          <button type="button" class="btn-batch btn-merge-scan${mergeScanActive && mergeScanMode === 'company' ? ' active' : ''}" style="background:#0f766e; color:#ffffff;" onclick="mergeScanByCompany()">合併掃描：事業單位整併</button>
-          <button type="button" class="btn-batch" style="background:#64748b; color:#ffffff;" onclick="clearMergeScan()">清除合併檢視</button>
-        </div>`;
-    }
-    /* -------------------------------------------------------------
-     * [常用 1] 通報案件查詢 (Case Search)
-     * ------------------------------------------------------------- */
-    /* -------------------------------------------------------------
-     * [常用 1] 通報案件查詢 (Case Search)
-     * 事業單位: 操作[編輯, 刪除, 檢視]，顯示新增按鈕
-     * 勞檢機構: 操作[審核, 檢視]，移除新增按鈕
-     * 管理者:   操作[檢視]，移除新增按鈕
-     * ------------------------------------------------------------- */
     function getCaseSearchViewHtml() {
       const role = window.currentRole || 'admin';
       const isCompany = role === 'company';
       const isInspection = role === 'inspection';
-      const isAdmin = role === 'admin';
-      const isInspectionOrAdmin = isInspection || isAdmin;
+      const isInspectionOrAdmin = isInspection || role === 'admin';
+      const companyKeyword = caseCompanyKeyword[role] || '';
 
-      // 頂部按鈕列：
-      // - 事業單位可新增危險作業通報或一定規模以上工程通報
-      // - 勞檢機構: [批次標記已閱讀] 與自動彙總
-      // - 管理者:   自動彙總，無批次審核按鈕
+      // 事業單位可新增通報，勞檢機構可執行批次操作。
       let topButtonsHtml = '';
       if (isCompany) {
         topButtonsHtml = `
@@ -203,7 +103,7 @@
       } else if (isInspection) {
         topButtonsHtml = `
           <div class="button-group-row" style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-            <div style="display:flex; gap:10px; align-items:center;">
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
               <button class="btn-batch btn-batch-approve" onclick="handleBatchAudit('備查')">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 批次標記已閱讀
@@ -218,84 +118,9 @@
               </button>
               <span id="batchSelectCountInfo" style="font-size: 14.5px; color:#64748b; margin-left:6px;">(已勾選 <b id="batchSelectCount" style="color:#0288d1;">0</b> 筆)</span>
             </div>
-            ${mergeScanToolbarHtml()}
-          </div>
-        `;
-      } else if (isAdmin) {
-        topButtonsHtml = `
-          <div class="button-group-row" style="margin-bottom:14px; display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
-            ${mergeScanToolbarHtml()}
           </div>
         `;
       }
-
-      // 操作欄位按鈕：
-      // - 勞檢機構: [審核, 檢視]
-      // - 管理者:   [檢視]
-      // - 事業單位: [編輯, 刪除, 檢視]
-      const actionButtons = (caseNo, explicitStatus) => {
-        let st = explicitStatus;
-        if (!st) {
-          const caseData = getHazardCaseData(caseNo);
-          st = (caseData && caseData.caseNo === caseNo) ? caseData.status : null;
-        }
-        if (!st) {
-          if (caseNo.includes('004')) st = '取消';
-          else if (caseNo.includes('003')) st = '待確認';
-          else if (caseNo.includes('002')) st = '已備查';
-          else st = '待確認';
-        }
-        const isViewOnly = (st === '取消');
-
-        if (isInspection) {
-          // 勞檢機構：取消的案件只能檢視
-          if (isViewOnly) {
-            return `
-              <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
-            `;
-          }
-          return `
-            <button class="action-btn view" title="閱讀通報資料" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
-          `;
-        } else if (isAdmin) {
-          return `
-            <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
-          `;
-        } else {
-          // 事業單位：取消的案件只能檢視
-          if (isViewOnly) {
-            return `
-              <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
-            `;
-          }
-          return `
-            <button class="action-btn edit" title="編輯" onclick="openCaseEditDialog('${caseNo}', '高架橋梁外牆防蝕吊掛塗裝作業')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
-            <button class="action-btn delete" title="取消" data-case-no="${portalEscape(caseNo)}" onclick="cancelHazardCase(this.dataset.caseNo)" style="color:#dc2626;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg></button>
-            <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
-          `;
-        }
-      };
-
-      // 勞檢機構專用：勾選欄位
-      const checkColTh = isInspection ? '<th style="width:40px; text-align:center;"><input type="checkbox" id="checkAllCases" onchange="toggleAllCases(this)" title="全選/取消全選" style="cursor:pointer; width:16px; height:16px;"></th>' : '';
-      const checkColTd = (caseNo, explicitStatus) => {
-        if (!isInspection) return '';
-        let st = explicitStatus;
-        if (!st) {
-          const caseData = getHazardCaseData(caseNo);
-          st = (caseData && caseData.caseNo === caseNo) ? caseData.status : null;
-        }
-        if (!st) {
-          if (caseNo.includes('004')) st = '取消';
-          else if (caseNo.includes('003')) st = '待確認';
-          else if (caseNo.includes('002')) st = '已備查';
-          else st = '待確認';
-        }
-        if (st === '取消') {
-          return `<td style="text-align:center; color:#94a3b8;"><input type="checkbox" disabled title="已${st}案件不可再執行批次操作" style="cursor:not-allowed; opacity:0.35;"></td>`;
-        }
-        return `<td style="text-align:center;"><input type="checkbox" class="case-checkbox" value="${caseNo}" onchange="updateSelectedCount()" style="cursor:pointer; width:16px; height:16px;"></td>`;
-      };
 
       return `
         <div class="page-title-row">
@@ -313,6 +138,16 @@
 
         <!-- 查詢條件區塊: [作業日起迄, 通報日起迄, 所在地區 (縣市), 作業名稱] -->
         <div class="search-filter-card">
+          ${isInspectionOrAdmin ? `
+            <form class="case-company-search" onsubmit="event.preventDefault(); searchCasesByCompany(this.elements.company.value)">
+              <div class="search-filter-item">
+                <label for="caseCompanyFilter">公司或單位</label>
+                <input type="search" class="v-input" id="caseCompanyFilter" name="company"
+                  placeholder="輸入公司或單位名稱關鍵字" value="${escCaseText(companyKeyword)}">
+              </div>
+              <button type="submit" class="btn-search">查詢相關案件</button>
+            </form>
+          ` : ''}
           <div class="search-filter-fields">
             <!-- 作業日起迄 (套用 hhCalendarPopup) -->
             <div class="search-filter-item">
@@ -385,12 +220,6 @@
               <input type="text" class="v-input" placeholder="請輸入作業名稱關鍵字" style="width:210px; padding:7px 12px; font-size: 15px;">
             </div>
             ${isInspectionOrAdmin ? `
-            <!-- 事業單位 -->
-            <div class="search-filter-item">
-              <span class="label">事業單位：</span>
-              <input type="text" class="v-input" id="caseCompanyFilter" placeholder="請輸入事業單位名稱" style="width:210px; padding:7px 12px; font-size: 15px;">
-            </div>
-
             <!-- 作業單位 -->
             <div class="search-filter-item">
               <span class="label">作業單位：</span>
@@ -415,14 +244,144 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
               搜尋
             </button>
-            <button class="btn-reset" onclick="renderView('caseSearch')">重設</button>
+            <button class="btn-reset" onclick="resetCaseSearch()">重設</button>
           </div>
         </div>
 
-        ${isInspectionOrAdmin && mergeScanActive ? renderInspectionMergePanelHtml() : ''}
+        <div id="case-search-results">${getCaseSearchResultsHtml(role)}</div>
+      `;
+    }
 
+    function getCaseCompanyNames(row) {
+      return [(row.company || '').trim(), (row.unit || '').trim()];
+    }
+
+    function searchCasesByCompany(keyword) {
+      const role = window.currentRole || 'admin';
+      const results = document.getElementById('case-search-results');
+      const input = document.getElementById('caseCompanyFilter');
+      if (!results || !input || (role !== 'inspection' && role !== 'admin')) return;
+
+      caseCompanyKeyword[role] = keyword.trim();
+      input.value = caseCompanyKeyword[role];
+      results.innerHTML = getCaseSearchResultsHtml(role);
+      updateSelectedCount();
+      document.getElementById('case-search-summary')?.focus();
+    }
+
+    function resetCaseSearch() {
+      const role = window.currentRole || 'admin';
+      if (role === 'inspection' || role === 'admin') caseCompanyKeyword[role] = '';
+      renderView('caseSearch');
+      document.getElementById('caseCompanyFilter')?.focus();
+    }
+
+    function getCaseSearchResultsHtml(role) {
+      const isInspection = role === 'inspection';
+      const isAdmin = role === 'admin';
+      const isInspectionOrAdmin = isInspection || isAdmin;
+      const keyword = caseCompanyKeyword[role] || '';
+      const searchText = keyword.toLowerCase();
+      const matchingCompanies = keyword
+        ? [...new Set(inspectionCaseCatalog.flatMap(getCaseCompanyNames))]
+          .filter(name => name.toLowerCase().includes(searchText))
+        : [];
+      const selectedCompany = matchingCompanies.find(name => name === keyword)
+        || (matchingCompanies.length === 1 ? matchingCompanies[0] : '');
+      if (keyword && !selectedCompany) {
+        return `
+          <p id="case-search-summary" class="case-search-summary" tabindex="-1">
+            ${matchingCompanies.length
+              ? `找到 ${matchingCompanies.length} 家符合「${escCaseText(keyword)}」的公司或單位，請選擇一家查看案件。`
+              : `找不到符合「${escCaseText(keyword)}」的公司或單位。`}
+          </p>
+          ${matchingCompanies.length ? `
+            <ul class="case-company-matches">
+              ${matchingCompanies.sort((a, b) => a.localeCompare(b, 'zh-TW')).map(name => `
+                <li><button type="button" class="btn-reset" value="${escCaseText(name)}"
+                  onclick="searchCasesByCompany(this.value)">${escCaseText(name)}</button></li>
+              `).join('')}
+            </ul>` : ''}
+        `;
+      }
+      const rows = selectedCompany
+        ? inspectionCaseCatalog.filter(row => getCaseCompanyNames(row).includes(selectedCompany))
+        : inspectionCaseCatalog;
+
+      // 操作欄位按鈕：
+      // - 勞檢機構: [審核, 檢視]
+      // - 管理者:   [檢視]
+      // - 事業單位: [編輯, 刪除, 檢視]
+      const actionButtons = (caseNo, explicitStatus) => {
+        let st = explicitStatus;
+        if (!st) {
+          const caseData = getHazardCaseData(caseNo);
+          st = (caseData && caseData.caseNo === caseNo) ? caseData.status : null;
+        }
+        if (!st) {
+          if (caseNo.includes('004')) st = '取消';
+          else if (caseNo.includes('003')) st = '待確認';
+          else if (caseNo.includes('002')) st = '已備查';
+          else st = '待確認';
+        }
+        const isViewOnly = (st === '取消');
+
+        if (isInspection) {
+          // 勞檢機構：取消的案件只能檢視
+          if (isViewOnly) {
+            return `
+              <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+            `;
+          }
+          return `
+            <button class="action-btn view" title="閱讀通報資料" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
+          `;
+        } else if (isAdmin) {
+          return `
+            <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+          `;
+        } else {
+          // 事業單位：取消的案件只能檢視
+          if (isViewOnly) {
+            return `
+              <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+            `;
+          }
+          return `
+            <button class="action-btn edit" title="編輯" onclick="openCaseEditDialog('${caseNo}', '高架橋梁外牆防蝕吊掛塗裝作業')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
+            <button class="action-btn delete" title="取消" data-case-no="${portalEscape(caseNo)}" onclick="cancelHazardCase(this.dataset.caseNo)" style="color:#dc2626;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg></button>
+            <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+          `;
+        }
+      };
+
+      // 勞檢機構專用：勾選欄位
+      const checkColTh = isInspection ? '<th style="width:40px; text-align:center;"><input type="checkbox" id="checkAllCases" onchange="toggleAllCases(this)" title="全選/取消全選" style="cursor:pointer; width:16px; height:16px;"></th>' : '';
+      const checkColTd = (caseNo, explicitStatus) => {
+        if (!isInspection) return '';
+        let st = explicitStatus;
+        if (!st) {
+          const caseData = getHazardCaseData(caseNo);
+          st = (caseData && caseData.caseNo === caseNo) ? caseData.status : null;
+        }
+        if (!st) {
+          if (caseNo.includes('004')) st = '取消';
+          else if (caseNo.includes('003')) st = '待確認';
+          else if (caseNo.includes('002')) st = '已備查';
+          else st = '待確認';
+        }
+        if (st === '取消') {
+          return `<td style="text-align:center; color:#94a3b8;"><input type="checkbox" disabled title="已${st}案件不可再執行批次操作" style="cursor:not-allowed; opacity:0.35;"></td>`;
+        }
+        return `<td style="text-align:center;"><input type="checkbox" class="case-checkbox" value="${caseNo}" onchange="updateSelectedCount()" style="cursor:pointer; width:16px; height:16px;"></td>`;
+      };
+
+      return `
+        ${isInspectionOrAdmin ? `<p id="case-search-summary" class="case-search-summary" tabindex="-1">
+          ${selectedCompany ? `「${escCaseText(selectedCompany)}」的相關案件` : '全部案件'}，共 ${rows.length} 筆
+        </p>` : ''}
         <!-- 案件列表: [勾選(勞檢), 案件編號, (事業單位, 作業單位), 作業名稱, 所在地區, 作業日起迄, 通報日, 狀態, 操作] -->
-        <div class="v-table-wrap" id="case-list-wrap" style="${isInspectionOrAdmin && mergeScanActive ? 'display:none;' : ''}">
+        <div class="v-table-wrap" id="case-list-wrap">
           <table class="v-table">
             <thead>
               <tr>
@@ -438,7 +397,7 @@
               </tr>
             </thead>
             <tbody>
-              ${inspectionCaseCatalog.map(row => {
+              ${rows.map(row => {
                 const scaleBadge = row.scale
                   ? ' <span style="background:#e0f2fe; color:#0369a1; font-size: 13.5px; padding:2px 8px; border-radius:4px; font-weight:600; margin-left:6px;">一定規模</span>'
                   : '';
@@ -458,15 +417,17 @@
                     ${actionButtons(row.id, row.status)}
                   </td>
                 </tr>`;
-              }).join('')}
+              }).join('') || `<tr><td class="v-table-center" colspan="${isInspection ? 10 : isAdmin ? 9 : 7}">查無符合條件的通報案件。</td></tr>`}
             </tbody>
           </table>
-          <div class="table-footer">
-            <span>顯示第 1 至 ${inspectionCaseCatalog.length} 筆，共 ${inspectionCaseCatalog.length} 筆</span>
-            <div class="pagination-btns">
-              <button class="page-btn active">1</button>
+          ${!isInspectionOrAdmin && rows.length ? `
+            <div class="table-footer">
+              <span>顯示第 1 至 ${rows.length} 筆，共 ${rows.length} 筆</span>
+              <div class="pagination-btns">
+                <button class="page-btn active">1</button>
+              </div>
             </div>
-          </div>
+          ` : ''}
         </div>
       `;
     }
@@ -488,14 +449,14 @@
       if (countEl) {
         countEl.textContent = checked.length;
       }
-      if (allCb && checkboxes.length > 0) {
-        allCb.checked = (checkboxes.length === checked.length);
+      if (allCb) {
+        allCb.checked = checkboxes.length > 0 && checkboxes.length === checked.length;
       }
     }
 
     function handleBatchAudit(actionType) {
       if (window.currentRole !== 'inspection' || !['備查', '取消'].includes(actionType)) return;
-      const checked = getCheckedCaseBoxes();
+      const checked = document.querySelectorAll('.case-checkbox:checked');
       if (checked.length === 0) {
         alert('請先勾選欲批次【' + actionType + '】的通報案件！');
         return;
@@ -534,62 +495,11 @@
       }
     }
 
-    function mergeScanByUnit() {
-      mergeScanActive = true;
-      mergeScanMode = 'unit';
-      if (typeof renderView === 'function') renderView('caseSearch');
-    }
-
-    function mergeScanByCompany() {
-      mergeScanActive = true;
-      mergeScanMode = 'company';
-      if (typeof renderView === 'function') renderView('caseSearch');
-    }
-
-    function clearMergeScan() {
-      mergeScanActive = false;
-      mergeScanMode = '';
-      openMergeGroups = new Set();
-      if (typeof renderView === 'function') renderView('caseSearch');
-    }
-
-    function toggleMergeGroup(gid) {
-      const el = document.getElementById('merge-group-' + gid);
-      if (!el) return;
-      el.classList.toggle('open');
-      if (el.classList.contains('open')) openMergeGroups.add(gid);
-      else openMergeGroups.delete(gid);
-    }
-
-    function selectAllMergePending(checked) {
-      document.querySelectorAll('.merge-case-check:not(:disabled)').forEach(box => {
-        box.checked = !!checked;
-      });
-    }
-
-    function confirmMergeGroup(gid) {
-      const groupMeta = computeInspectionMergeGroups(inspectionCaseCatalog, mergeScanMode || 'company');
-      const meta = groupMeta[gid];
-      if (!meta) return;
-      const pendingIds = meta.ids.filter(id => {
-        const row = inspectionCaseCatalog.find(item => item.id === id);
-        return row && row.status === '待確認';
-      });
-      if (!pendingIds.length) {
-        alert('此群組沒有可備查的待確認案件');
-        return;
-      }
-      if (!confirm('確定將群組 ' + gid + ' 內 ' + pendingIds.length + ' 件待確認案件批次備查？')) return;
-      applyInspectionCaseStatus(pendingIds, '已備查');
-      if (typeof renderView === 'function') renderView('caseSearch');
-      alert('已備查 ' + pendingIds.length + ' 件');
-    }
-
     /* =============================================================
      * 勞檢機構案件列表：批次改派管轄單位功能
      * ============================================================= */
     function openBatchReassignDialog() {
-      const checked = getCheckedCaseBoxes();
+      const checked = document.querySelectorAll('.case-checkbox:checked');
       if (checked.length === 0) {
         alert('請先勾選欲進行【批次改派】的通報案件！');
         return;
@@ -649,7 +559,7 @@
     }
 
     function submitBatchReassign() {
-      const checked = getCheckedCaseBoxes();
+      const checked = document.querySelectorAll('.case-checkbox:checked');
       if (checked.length === 0) {
         alert('請先勾選欲進行【批次改派】的通報案件！');
         return;
@@ -682,9 +592,5 @@ window.handleBatchAudit = handleBatchAudit;
 window.cancelHazardCase = cancelHazardCase;
 window.openBatchReassignDialog = openBatchReassignDialog;
 window.submitBatchReassign = submitBatchReassign;
-window.mergeScanByUnit = mergeScanByUnit;
-window.mergeScanByCompany = mergeScanByCompany;
-window.clearMergeScan = clearMergeScan;
-window.toggleMergeGroup = toggleMergeGroup;
-window.selectAllMergePending = selectAllMergePending;
-window.confirmMergeGroup = confirmMergeGroup;
+window.searchCasesByCompany = searchCasesByCompany;
+window.resetCaseSearch = resetCaseSearch;

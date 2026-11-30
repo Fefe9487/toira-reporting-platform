@@ -73,6 +73,39 @@ test('管理者不能取消；勞檢須先閱讀；重複標讀不覆寫首次�
   assert.match(s.ctx.getHazardCompletionActionsHtml(record),/disabled/);
 });
 
+test('按單位查詢涵蓋事業與作業單位，保留單筆案件且可重設',()=>{
+  const s=session();
+  const {ctx, element} = s;
+  ctx.window.currentRole='inspection';
+  const catalog=ctx.inspectionCaseCatalog;
+  const searchResult=()=>element('case-search-results').innerHTML;
+  const rowIds=html=>Array.from(html.matchAll(/<code>([^<]+)<\/code>/g), match=>match[1]);
+  for (const row of catalog) {
+    const detail=ctx.DEMO_HAZARD_CASES[row.id];
+    assert.equal(row.company,detail.notifierCompany);
+    assert.equal(row.unit,detail.contractorUnit);
+  }
+  const selected=catalog[5].company;
+  catalog.push({id:'DEMO-UNIT-ONLY',company:'另一個通報單位',unit:selected,status:'待確認'});
+  catalog.push({id:'DEMO-BOTH-ROLES',company:selected,unit:selected,status:'取消'});
+  catalog.push({id:'DEMO-DIFFERENT-NAME',company:selected+'測試分公司',unit:'其他作業者',status:'待確認'});
+  assert.match(ctx.getCaseSearchViewHtml(),/<input type="search"[^>]+id="caseCompanyFilter"/);
+  ctx.searchCasesByCompany('台灣營造');
+  assert.match(searchResult(),/找到 2 家符合「台灣營造」/);
+  assert.deepEqual(rowIds(searchResult()),[]);
+  assert.equal(searchResult().split('value="'+selected+'"').length,2);
+  ctx.searchCasesByCompany(selected);
+  assert.deepEqual(rowIds(searchResult()),['RW-115-09006','DEMO-UNIT-ONLY','DEMO-BOTH-ROLES']);
+  assert.match(searchResult(),/共 3 筆/);
+  assert.match(searchResult(),/取消/);
+  ctx.searchCasesByCompany('台塑石化');
+  assert.deepEqual(rowIds(searchResult()),['RW-115-09003']);
+  ctx.searchCasesByCompany('沒有案件的公司');
+  assert.match(searchResult(),/找不到符合「沒有案件的公司」的公司或單位/);
+  ctx.resetCaseSearch();
+  assert.deepEqual(rowIds(ctx.getCaseSearchViewHtml()),Array.from(catalog,row=>row.id));
+});
+
 test('編輯保留各次通知快照，且快照不遞迴夾帶歷史紀錄',()=>{
   const s=session();
   for (const name of ['validateHhWorkInfo','validateHhWorkSelection','validateHhRiskAssessment','validateHhNotificationEmail']) s.ctx[name]=()=>true;
