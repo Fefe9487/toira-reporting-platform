@@ -720,7 +720,7 @@ let currentHhStep = 1;
         if (caseData.status === '取消') { alert('此案件已取消，僅供檢視，無法編輯。'); return; }
         currentHazardCaseNo = caseData.caseNo;
         dialogTitle = `編輯危險作業線上通報 <span style="font-size: 12px; color:#2563eb; font-weight:normal;">(案件編號: ${caseData.caseNo})</span>`;
-        dialogMsg = '※ 編輯修改已備查/審核中之通報案件資料與作業防護配置';
+        dialogMsg = '※ 編輯通報案件資料與作業防護配置';
         submitBtnText = '✔ 確認儲存變更';
       } else {
         currentHazardCaseNo = '';
@@ -1201,13 +1201,12 @@ let currentHhStep = 1;
       const notice = ensureHazardCompletionNotice(data);
       const isCancelled = data.status === '取消';
       const isRead = isCancelled ? Boolean(data.readAt) : data.status === '已備查';
-      const reviewStatus = isRead ? '已備查' : '未備查';
       let inspectionActions = '';
       if (canConfirmCaseRead() && !isRead) inspectionActions = `<button class="btn-record" type="button" data-case-no="${portalEscape(caseNo)}" onclick="if (markCaseRead(this.dataset.caseNo)) { closeVDialog(); renderView('caseSearch'); }">確認已讀</button>`;
       if (window.currentRole === 'inspection' && isRead && !isCancelled) inspectionActions = `<button class="btn-cancel-case" type="button" data-case-no="${portalEscape(caseNo)}" onclick="cancelHazardCase(this.dataset.caseNo)">取消</button>`;
       const doc = notice.document;
       const detailHtml = `<div class="case-detail-container report-detail" data-case-no="${portalEscape(caseNo)}">
-        <div class="report-view-meta"><span>通報時間：${portalEscape(notice.submittedAt)}</span>${isCancelled ? '<span class="report-case-status cancelled">取消</span>' : ''}<span class="report-case-status ${isRead ? 'read' : 'pending'}">${reviewStatus}</span></div>
+        <div class="report-view-meta"><span>通報時間：${portalEscape(notice.submittedAt)}</span>${isCancelled ? '<span class="report-case-status cancelled">取消</span>' : ''}</div>
         ${renderHazardReportDocument(doc)}
         ${getHazardCompletionPanelHtml(data)}
         <div class="back-btn-box">${inspectionActions}${getHazardCompletionActionsHtml(data)}<button class="btn-back" type="button" onclick="closeVDialog()">關閉</button></div>

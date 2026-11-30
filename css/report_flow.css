@@ -703,8 +703,7 @@
     #case-list-wrap {
       overflow-x: auto;
     }
-    #case-list-wrap td code,
-    #case-list-wrap .badge-status {
+    #case-list-wrap td code {
       white-space: nowrap;
     }
 
@@ -921,8 +920,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .report-pdf-preview:hover { background:#edf5f8; }
 .report-view-meta { display:flex; justify-content:space-between; align-items:center; gap:16px; color:#6b808c; font-size:12px; margin-bottom:8px; }
 .report-case-status { padding:4px 12px; border-radius:4px; font-size:12px; font-weight:600; }
-.report-case-status.pending { color:#805a20; background:#fff4dc; }
-.report-case-status.read { color:#256d59; background:#edf7f1; }
 .report-case-status.cancelled { color:#677782; background:#eef1f4; }
 .report-detail .back-btn-box { position:sticky; bottom:-26px; background:#fff; padding:16px 0 0; margin-top:20px; border-top:1px solid #dce5eb; z-index:1; }
 .report-detail .completion-action-note { font-size:12px; color:#768995; text-align:left; }

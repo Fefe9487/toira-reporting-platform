@@ -95,7 +95,7 @@ test('管理者備查、勞檢取消；重複標讀保留首次閱讀時間',()=
   assert.equal(s.ctx.cancelHazardCase(known),false);
   s.ctx.setCaseFilingEnabled(true);
   s.ctx.openHazardCaseDetail(known);
-  assert.match(s.dialogs.at(-1).bodyHtml,/未備查/);
+  assert.doesNotMatch(s.dialogs.at(-1).bodyHtml,/已備查|未備查/);
   assert.match(s.dialogs.at(-1).bodyHtml,/確認已讀/);
   assert.equal(record.status,'待確認');
   assert.equal(record.readAt,undefined);
@@ -110,12 +110,24 @@ test('管理者備查、勞檢取消；重複標讀保留首次閱讀時間',()=
   assert.equal(record.readAt,null);
   s.ctx.window.currentRole='admin';
   s.ctx.openHazardCaseDetail(known);
-  assert.match(s.dialogs.at(-1).bodyHtml,/取消<\/span><span class="report-case-status pending">未備查/);
+  assert.match(s.dialogs.at(-1).bodyHtml,/report-case-status cancelled">取消<\/span>/);
+  assert.doesNotMatch(s.dialogs.at(-1).bodyHtml,/已備查|未備查/);
   assert.equal(s.ctx.markCaseRead(known),true);
   assert.equal(record.status,'取消');
   assert.ok(record.readAt);
   assert.equal(s.ctx.markCaseRead(known),false);
   assert.match(s.ctx.getHazardCompletionActionsHtml(record),/disabled/);
+});
+
+test('各角色的案件清單與詳情都不顯示備查狀態',()=>{
+  const {ctx, dialogs}=session();
+  for (const role of ['admin','inspection','company']) {
+    ctx.window.currentRole=role;
+    const view=ctx.getCaseSearchViewHtml();
+    assert.doesNotMatch(view,/caseStatusFilter|案件狀態|>狀態<|badge-status|已備查|未備查/);
+    ctx.openHazardCaseDetail(known);
+    assert.doesNotMatch(dialogs.at(-1).bodyHtml,/已備查|未備查/);
+  }
 });
 
 test('按單位查詢涵蓋事業與作業單位，保留單筆案件且可重設',()=>{
@@ -142,7 +154,8 @@ test('按單位查詢涵蓋事業與作業單位，保留單筆案件且可重�
   ctx.searchCasesByCompany(selected);
   assert.deepEqual(rowIds(searchResult()),['RW-115-09006','DEMO-UNIT-ONLY','DEMO-BOTH-ROLES']);
   assert.match(searchResult(),/共 3 筆/);
-  assert.match(searchResult(),/取消/);
+  assert.match(searchResult(),/已取消案件不可再執行批次操作/);
+  assert.doesNotMatch(searchResult(),/badge-status|已備查|未備查/);
   ctx.searchCasesByCompany('台塑石化');
   assert.deepEqual(rowIds(searchResult()),['RW-115-09003']);
   ctx.searchCasesByCompany('沒有案件的公司');

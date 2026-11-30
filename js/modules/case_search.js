@@ -23,15 +23,6 @@
         .replace(/"/g, '&quot;');
     }
 
-    function caseStatusBadgeHtml(status) {
-      const cls = {
-        '待確認': 'badge-audit',
-        '已備查': 'badge-open',
-        '取消': 'badge-cancel'
-      }[status] || 'badge-audit';
-      return `<span class="badge-status ${cls}">${status === '待確認' ? '未備查' : escCaseText(status)}</span>`;
-    }
-
     function canConfirmCaseRead() {
       return window.currentRole === 'admin' && caseFilingEnabled;
     }
@@ -90,7 +81,7 @@
       const detail = window.DEMO_HAZARD_CASES?.[caseNo];
       const status = detail?.status || row?.status;
       if (!status || status === '取消') return false;
-      if (role === 'inspection' && status !== '已備查') { alert('此案件尚未備查，請聯絡管理者。'); return false; }
+      if (role === 'inspection' && status !== '已備查') { alert('此案件目前無法取消，請聯絡管理者。'); return false; }
       if (!confirm('確認取消通報案件【'+caseNo+'】？')) return false;
       applyInspectionCaseStatus([caseNo],'取消');
       if (document.querySelector('.case-detail-container')) closeVDialog();
@@ -213,17 +204,6 @@
               </div>
               <input type="hidden" id="caseRptStart" value="">
               <input type="hidden" id="caseRptEnd" value="">
-            </div>
-
-            <!-- 案件狀態：待確認、已備查、取消 -->
-            <div class="search-filter-item">
-              <span class="label">案件狀態：</span>
-              <select class="v-select" id="caseStatusFilter" style="min-width:125px; padding:7px 12px; font-size: 15px;">
-                <option value="">全部狀態</option>
-                <option value="待確認">未備查</option>
-                <option value="已備查">已備查</option>
-                <option value="取消">取消</option>
-              </select>
             </div>
 
             <!-- 所在地區 (縣市) -->
@@ -422,7 +402,7 @@
         ${isInspectionOrAdmin ? `<p id="case-search-summary" class="case-search-summary" tabindex="-1">
           ${selectedCompany ? `「${escCaseText(selectedCompany)}」的相關案件` : '全部案件'}，共 ${rows.length} 筆
         </p>` : ''}
-        <!-- 案件列表: [勾選, 案件編號, (事業單位, 作業單位), 作業名稱, 所在地區, 作業日起迄, 通報日, 狀態, 操作] -->
+        <!-- 案件列表: [勾選, 案件編號, (事業單位, 作業單位), 作業名稱, 所在地區, 作業日起迄, 通報日, 操作] -->
         <div class="v-table-wrap" id="case-list-wrap">
           <table class="v-table">
             <thead>
@@ -434,7 +414,6 @@
                 <th>所在地區</th>
                 <th>作業日起迄</th>
                 <th>通報日</th>
-                <th class="v-table-center">狀態</th>
                 <th class="v-table-center">操作</th>
               </tr>
             </thead>
@@ -454,12 +433,11 @@
                   <td>${escCaseText(row.region)}</td>
                   <td>${escCaseText(row.workRange)}</td>
                   <td>${escCaseText(row.submitDate)}</td>
-                  <td class="v-table-center">${caseStatusBadgeHtml(row.status)}${row.status === '取消' ? ' ' + caseStatusBadgeHtml(row.readAt ? '已備查' : '待確認') : ''}</td>
                   <td class="v-table-center" style="white-space:nowrap;">
                     ${actionButtons(row.id, row.status)}
                   </td>
                 </tr>`;
-              }).join('') || `<tr><td class="v-table-center" colspan="${(isInspectionOrAdmin ? 9 : 7) + Number(hasCaseSelection)}">查無符合條件的通報案件。</td></tr>`}
+              }).join('') || `<tr><td class="v-table-center" colspan="${(isInspectionOrAdmin ? 8 : 6) + Number(hasCaseSelection)}">查無符合條件的通報案件。</td></tr>`}
             </tbody>
           </table>
           ${!isInspectionOrAdmin && rows.length ? `
@@ -521,12 +499,12 @@
             else st = '待確認';
           }
           if (st !== '已備查') {
-            notRecorded.push(id + ' (目前狀態：' + st + ')');
+            notRecorded.push(id);
           }
         });
 
         if (notRecorded.length > 0) {
-          alert('【批次取消】限制：\n僅能針對狀態為「已備查」之案件執行取消！\n\n下列勾選案件狀態非「已備查」：\n' + notRecorded.join('\n') + '\n\n請重新勾選後再試。');
+          alert('下列案件目前無法批次取消，請聯絡管理者。\n\n' + notRecorded.join('\n'));
           return;
         }
       }
