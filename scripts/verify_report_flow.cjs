@@ -42,6 +42,35 @@ test('單筆取消同步更新清單與詳情，並停用重寄',()=>{
   assert.match(s.alerts.at(-1),/已取消/);
 });
 
+test('備查預設關閉，開關同時控制單筆與批次備查',()=>{
+  const {ctx, selectors, dialogs}=session();
+  const record=ctx.DEMO_HAZARD_CASES[known];
+  selectors.set('.case-checkbox:checked',[{value:known}]);
+
+  ctx.window.currentRole='admin';
+  ctx.setInspectionFilingEnabled(true);
+  assert.doesNotMatch(ctx.getCaseSearchViewHtml(),/role="switch"/);
+  ctx.window.currentRole='inspection';
+  const initialView=ctx.getCaseSearchViewHtml();
+  assert.match(initialView,/role="switch" aria-label="備查功能"\s+onchange/);
+  assert.match(initialView,/id="batchFileCases"[^>]+hidden/);
+  ctx.openHazardCaseDetail(known);
+  assert.doesNotMatch(dialogs.at(-1).bodyHtml,/確認已讀/);
+  assert.equal(ctx.markInspectionCaseRead(known),false);
+  ctx.handleBatchAudit('備查');
+  ctx.applyInspectionCaseStatus([known],'已備查');
+  assert.equal(record.status,'待確認');
+
+  ctx.setInspectionFilingEnabled(true);
+  ctx.handleBatchAudit('備查');
+  assert.equal(record.status,'已備查');
+  const readAt=record.readAt;
+  assert.ok(readAt);
+  ctx.setInspectionFilingEnabled(false);
+  assert.equal(record.status,'已備查');
+  assert.equal(record.readAt,readAt);
+});
+
 test('管理者不能取消；勞檢須先閱讀；重複標讀不覆寫首次閱讀時間',()=>{
   const s=session();
   const record=s.ctx.DEMO_HAZARD_CASES[known];
@@ -50,6 +79,7 @@ test('管理者不能取消；勞檢須先閱讀；重複標讀不覆寫首次�
   assert.equal(s.ctx.markInspectionCaseRead(known),false);
   s.ctx.window.currentRole='inspection';
   assert.equal(s.ctx.cancelHazardCase(known),false);
+  s.ctx.setInspectionFilingEnabled(true);
   s.ctx.openHazardCaseDetail(known);
   assert.match(s.dialogs.at(-1).bodyHtml,/未備查/);
   assert.match(s.dialogs.at(-1).bodyHtml,/確認已讀/);
@@ -111,6 +141,7 @@ test('編輯保留各次通知快照，且快照不遞迴夾帶歷史紀錄',()=
   for (const name of ['validateHhWorkInfo','validateHhWorkSelection','validateHhRiskAssessment','validateHhNotificationEmail']) s.ctx[name]=()=>true;
   const first=s.ctx.ensureHazardCompletionNotice(s.ctx.DEMO_HAZARD_CASES[known]);
   s.ctx.window.currentRole='inspection';
+  s.ctx.setInspectionFilingEnabled(true);
   assert.equal(s.ctx.markInspectionCaseRead(known),true);
   s.ctx.window.currentRole='company';
   const originalName=first.document.title;
@@ -328,6 +359,7 @@ test('工程通報更新後回到未備查', () => {
   const caseNo = 'SC-115-09005';
   const original = ctx.DEMO_HAZARD_CASES[caseNo];
   ctx.window.currentRole = 'inspection';
+  ctx.setInspectionFilingEnabled(true);
   assert.equal(ctx.markInspectionCaseRead(caseNo), true);
   ctx.window.currentRole = 'company';
   ctx.validateScalePeople = () => true;
