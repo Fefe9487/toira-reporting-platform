@@ -28,17 +28,17 @@ let currentHhStep = 1;
         }
         const inPark = document.getElementById('hhInPark')?.checked;
         const park = inPark ? document.getElementById('hhPark')?.value : '';
-        if (inPark && !HH_PARKS_BY_CITY[city]?.split('|').includes(park)) {
+        const route = getHhParkJurisdiction(city, park);
+        if (inPark && !route) {
           alert('請選擇與所在地縣市相符的產業園區');
           return false;
         }
-        const route = getHhParkJurisdiction(city, park);
-        if (route.district && district !== route.district) {
+        if (route?.district && district !== route.district) {
           alert(`此園區位於${route.district}，請核對鄉鎮市區。`);
           return false;
         }
         const adminOffice = document.getElementById('hhAdminUnit')?.value;
-        if (!adminOffice || (route.inspectionOffice && adminOffice !== route.inspectionOffice)) {
+        if (!getHhInspectionSelection(city, district, park).options.includes(adminOffice)) {
           alert('請選擇所屬勞動檢查單位');
           return false;
         }
@@ -500,12 +500,10 @@ let currentHhStep = 1;
 
       // 2. 所在地區與管轄單位
       const citySel = document.getElementById('hhCitySelect');
-      if (citySel && data.city) {
-        citySel.value = String(data.city).replace(/臺/g, '台');
-        if (typeof onHhCityChange === 'function') onHhCityChange();
+      if (citySel) {
+        citySel.value = String(data.city || '').replace(/臺/g, '台');
+        onHhCityChange(String(data.dist || '').replace(/臺/g, '台'));
       }
-      const distSel = document.getElementById('hhDistSelect');
-      if (distSel && data.dist) distSel.value = String(data.dist).replace(/臺/g, '台');
       const inPark = document.getElementById('hhInPark');
       if (inPark) {
         inPark.checked = Boolean(data.industrialPark);
@@ -710,27 +708,34 @@ let currentHhStep = 1;
      * 危險作業線上通報主入口 (支援 mode = 'add' 新增模式 與 mode = 'edit' 編輯模式)
      */
     function openHazardCaseDialog(mode = 'add', caseParam = null) {
-      currentHazardMode = (mode === 'edit') ? 'edit' : 'add';
-      currentHhStep = 1;
-      resetHhRiskAssessment();
-
+      const editing = mode === 'edit';
       let caseData = null;
       let dialogTitle = '新增危險作業線上通報';
       let dialogMsg = '※ 依職業安全衛生設施規則第21條之3辦理';
       let submitBtnText = '✔ 確認完成通報並送出';
 
-      if (currentHazardMode === 'edit') {
+      if (editing) {
         const requestedCaseNo = typeof caseParam === 'string' ? caseParam : caseParam?.caseNo;
         if (!requestedCaseNo || !Object.prototype.hasOwnProperty.call(DEMO_HAZARD_CASES,requestedCaseNo)) { alert('找不到此案件，請返回案件列表重新查詢。'); return; }
         caseData = DEMO_HAZARD_CASES[requestedCaseNo];
         if (caseData.status === '取消') { alert('此案件已取消，僅供檢視，無法編輯。'); return; }
-        currentHazardCaseNo = caseData.caseNo;
         dialogTitle = `編輯危險作業線上通報 <span style="font-size: 12px; color:#2563eb; font-weight:normal;">(案件編號: ${caseData.caseNo})</span>`;
         dialogMsg = '※ 編輯通報案件資料與作業防護配置';
         submitBtnText = '✔ 確認儲存變更';
-      } else {
-        currentHazardCaseNo = '';
       }
+      if (!hhInspectionRouting) {
+        if (!hhInspectionRoutingRequest) {
+          return loadHhInspectionRouting().then(
+            () => openHazardCaseDialog(mode, caseParam),
+            () => alert('目前無法載入勞動檢查單位清單。請重新開啟通報再試一次。')
+          );
+        }
+        return;
+      }
+      currentHazardMode = editing ? 'edit' : 'add';
+      currentHazardCaseNo = caseData?.caseNo ?? '';
+      currentHhStep = 1;
+      resetHhRiskAssessment();
       window.__hazardSubmitBtnText = submitBtnText;
       const initialNotificationEmail = caseData?.email?.trim() || roleMenuData[window.currentRole]?.email?.trim() || '';
 
@@ -843,38 +848,12 @@ let currentHhStep = 1;
                   <label>作業縣市 <span class="form-req">*</span></label>
                   <select class="search-input" id="hhCitySelect" onchange="onHhCityChange()" required>
                     <option value="">請選擇縣市</option>
-                    <option value="台北市">臺北市</option>
-                    <option value="新北市" selected>新北市</option>
-                    <option value="桃園市">桃園市</option>
-                    <option value="台中市">臺中市</option>
-                    <option value="台南市">臺南市</option>
-                    <option value="高雄市">高雄市</option>
-                    <option value="新竹市">新竹市</option>
-                    <option value="新竹縣">新竹縣</option>
-                    <option value="基隆市">基隆市</option>
-                    <option value="苗栗縣">苗栗縣</option>
-                    <option value="彰化縣">彰化縣</option>
-                    <option value="南投縣">南投縣</option>
-                    <option value="雲林縣">雲林縣</option>
-                    <option value="嘉義市">嘉義市</option>
-                    <option value="嘉義縣">嘉義縣</option>
-                    <option value="屏東縣">屏東縣</option>
-                    <option value="宜蘭縣">宜蘭縣</option>
-                    <option value="花蓮縣">花蓮縣</option>
-                    <option value="台東縣">臺東縣</option>
-                    <option value="澎湖縣">澎湖縣</option>
-                    <option value="金門縣">金門縣</option>
-                    <option value="連江縣">連江縣</option>
                   </select>
                 </div>
                 <div class="form-field-group">
                   <label>鄉鎮市區 <span class="form-req">*</span></label>
                   <select class="search-input" id="hhDistSelect" onchange="refreshHhAdminUnit()" required>
-                    <option value="板橋區" selected>板橋區</option>
-                    <option value="三重區">三重區</option>
-                    <option value="新莊區">新莊區</option>
-                    <option value="中和區">中和區</option>
-                    <option value="新店區">新店區</option>
+                    <option value="">請先選擇縣市</option>
                   </select>
                 </div>
               </div>
@@ -896,18 +875,7 @@ let currentHhStep = 1;
               <div class="form-field-group" style="margin-top:12px;">
                 <label>所屬勞動檢查單位 <span class="form-req">*</span></label>
                 <select class="search-input" id="hhAdminUnit" required>
-                  <option value="新北市政府勞動檢查處" selected>新北市政府勞動檢查處</option>
-                  <option value="臺北市勞動檢查處">臺北市勞動檢查處</option>
-                  <option value="桃園市政府勞動檢查處">桃園市政府勞動檢查處</option>
-                  <option value="臺中市勞動檢查處">臺中市勞動檢查處</option>
-                  <option value="臺南市職安健康處">臺南市職安健康處</option>
-                  <option value="高雄市政府勞工局勞動檢查處">高雄市政府勞工局勞動檢查處</option>
-                  <option value="勞動部職業安全衛生署北區職業安全衛生中心">勞動部職業安全衛生署北區職業安全衛生中心</option>
-                  <option value="勞動部職業安全衛生署中區職業安全衛生中心">勞動部職業安全衛生署中區職業安全衛生中心</option>
-                  <option value="勞動部職業安全衛生署南區職業安全衛生中心">勞動部職業安全衛生署南區職業安全衛生中心</option>
-                  <option value="國家科學及技術委員會新竹科學園區管理局">國家科學及技術委員會新竹科學園區管理局</option>
-                  <option value="國家科學及技術委員會中部科學園區管理局">國家科學及技術委員會中部科學園區管理局</option>
-                  <option value="國家科學及技術委員會南部科學園區管理局">國家科學及技術委員會南部科學園區管理局</option>
+                  <option value="">請先選擇鄉鎮市區</option>
                 </select>
               </div>
             </div>
@@ -1169,10 +1137,14 @@ let currentHhStep = 1;
 
       setTimeout(() => {
         if (typeof fillHhCrossAdmins === 'function') fillHhCrossAdmins();
-        if (typeof onHhCityChange === 'function') onHhCityChange();
+        refreshHhCitySelect(editing ? '' : '新北市');
+        if (editing) {
+          populateHazardCaseData(caseData);
+          restoreHhRiskAssessment(caseData);
+        } else {
+          onHhCityChange('板橋區');
+        }
         renderHhLocalWorkTree();
-        if (currentHazardMode === 'edit' && caseData) { populateHazardCaseData(caseData); restoreHhRiskAssessment(caseData); }
-        renderPortalOfficeLinks();
         updateHhPeriodReminder();
         attachHazardFieldLabels();
         renderHhRiskFiles('upload');

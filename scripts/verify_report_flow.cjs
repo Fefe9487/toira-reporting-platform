@@ -26,27 +26,59 @@ function session() {
 }
 const known = 'RW-115-09001';
 
-test('園區路由依園區及所在地比對，管理分局不作為一般產業園區的勞檢窗口', () => {
-  const context = vm.createContext({window: {}});
+test('每個鄉鎮市區都有可選勞檢單位，園區規則指向存在的行政區', () => {
+  const routing = JSON.parse(fs.readFileSync(path.join(root, 'js/data/labor-inspection-routing.json'), 'utf8'));
+  assert.equal(routing.schemaVersion, 1);
+  const cities = Object.values(routing.cities);
+  assert.equal(cities.length, 22);
+  assert.equal(cities.flatMap(city => Object.keys(city.districts)).length, 368);
+  assert.equal(cities.flatMap(city => Object.keys(city.parks)).length, 80);
+  for (const city of cities) {
+    for (const rule of Object.values(city.districts)) {
+      assert.ok(rule.options.length > 0);
+      assert.equal(new Set(rule.options).size, rule.options.length);
+      assert.ok(rule.defaultOffice === null || rule.options.includes(rule.defaultOffice));
+    }
+    for (const rule of Object.values(city.parks)) {
+      if (rule.options) {
+        assert.ok(Object.hasOwn(city.districts, rule.district));
+        assert.ok(rule.options.includes(rule.defaultOffice));
+      } else if (rule.additionalOptions) {
+        assert.ok(rule.additionalOptions.length > 0);
+        assert.equal(rule.defaultOffice, null);
+      } else {
+        assert.ok(rule.managementOffice);
+      }
+    }
+  }
+});
+
+test('表單讀取行政區的選項，授權園區覆蓋且擴區保留人工確認', () => {
+  const routing = JSON.parse(fs.readFileSync(path.join(root, 'js/data/labor-inspection-routing.json'), 'utf8'));
+  const context = vm.createContext({window: {}, routing});
   const source = fs.readFileSync(path.join(root, 'js/data/geo_data.js'), 'utf8');
-  vm.runInContext(source, context);
-  const route = (city, park) => plain(context.getHhParkJurisdiction(city, park));
+  vm.runInContext(source + '\nhhInspectionRouting = routing;', context);
+  const selection = (city, district, park) => plain(context.getHhInspectionSelection(city, district, park));
   const bip = '經濟部產業園區管理局';
   const kaoping = `${bip}高屏分局`;
   const taichung = `${bip}臺中分局`;
-  assert.deepEqual(route('高雄市', '高雄軟體園區'), {inspectionOffice: bip, district: '前鎮區'});
-  assert.deepEqual(route('高雄市', '成功物流園區'), {inspectionOffice: kaoping, district: '前鎮區'});
-  assert.deepEqual(route('高雄市', '楠梓科技產業園區第三期園區'), {inspectionOffice: bip, district: '楠梓區'});
-  assert.deepEqual(route('台中市', '臺中港科技產業園區'), {inspectionOffice: taichung, district: '梧棲區'});
-  assert.deepEqual(route('台中市', '臺中港關連產業園區'), {managementOffice: taichung});
-  assert.deepEqual(route('台北市', '南港軟體產業園區'), {managementOffice: `${bip}臺北分局`});
-  assert.deepEqual(route('桃園市', '林口（工三）產業園區'), {managementOffice: `${bip}臺北分局`});
-  assert.deepEqual(route('雲林縣', '雲林產業園區'), {managementOffice: `${bip}臺南分局`});
-  assert.deepEqual(route('屏東縣', '屏東產業園區'), {managementOffice: kaoping});
-  assert.deepEqual(route('高雄市', '高雄軟體園區(二期)'), {pendingOffice: bip});
-  assert.deepEqual(route('屏東縣', '屏東科技產業園區(擴區)'), {pendingOffice: kaoping});
-  assert.deepEqual(route('高雄市', '屏東科技產業園區'), {});
-  assert.deepEqual(route('高雄市', ''), {});
+  for (const [park, expected] of [['高雄軟體園區', bip], ['前鎮科技產業園區', kaoping], ['成功物流園區', kaoping]]) {
+    assert.equal(selection('高雄市', '前鎮區', park).defaultOffice, expected);
+    assert.deepEqual(selection('高雄市', '前鎮區', park).options, [expected]);
+  }
+  assert.deepEqual(selection('高雄市', '楠梓區', '高雄軟體園區').options, []);
+  assert.deepEqual(selection('台中市', '梧棲區', '臺中港科技產業園區').options, [taichung]);
+  assert.equal(context.getHhParkJurisdiction('台中市', '臺中港關連產業園區').managementOffice, taichung);
+  assert.deepEqual(selection('台中市', '梧棲區', '臺中港關連產業園區'), routing.cities['台中市'].districts['梧棲區']);
+  assert.equal(context.getHhParkJurisdiction('高雄市', '屏東科技產業園區'), undefined);
+  assert.deepEqual(selection('高雄市', '前鎮區', '高雄軟體園區(二期)'), {
+    defaultOffice: null, options: [...routing.cities['高雄市'].districts['前鎮區'].options, bip]
+  });
+
+  const changedRule = {defaultOffice: null, options: ['南區職業安全衛生中心']};
+  routing.cities['高雄市'].districts['前鎮區'] = changedRule;
+  assert.deepEqual(selection('高雄市', '前鎮區'), changedRule);
+  assert.notDeepEqual(selection('高雄市', '苓雅區'), changedRule);
 });
 
 test('單筆取消同步更新清單與詳情，並停用重寄',()=>{
