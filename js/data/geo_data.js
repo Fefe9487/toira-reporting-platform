@@ -175,9 +175,38 @@ const HH_ATTACHMENT_MAX_BYTES = HH_ATTACHMENT_MAX_MB * 1048576;
       '花蓮縣': '美崙產業園區|光華樂活創意園區|和平產業園區',
       '台東縣': '豐樂產業園區'
     };
+    const HH_BIP = '經濟部產業園區管理局';
+    const HH_BIP_TAICHUNG = `${HH_BIP}臺中分局`;
+    const HH_BIP_KAOPING = `${HH_BIP}高屏分局`;
+    const HH_BIP_INSPECTION_OFFICES = [HH_BIP, HH_BIP_TAICHUNG, HH_BIP_KAOPING];
+
+    // 115/08/06 勞動部公告的勞檢授權範圍，配合園管局工安勞動窗口分流。
+    const HH_AUTHORIZED_PARK_ROUTES = [
+      {city: '高雄市', district: '楠梓區', office: HH_BIP, parks: ['楠梓科技產業園區', '楠梓科技產業園區第二期園區', '楠梓科技產業園區第三期園區']},
+      {city: '高雄市', district: '前鎮區', office: HH_BIP, parks: ['高雄軟體園區']},
+      {city: '高雄市', district: '前鎮區', office: HH_BIP_KAOPING, parks: ['前鎮科技產業園區', '臨廣科技產業園區', '成功物流園區']},
+      {city: '屏東縣', district: '屏東市', office: HH_BIP_KAOPING, parks: ['屏東科技產業園區']},
+      {city: '台中市', district: '潭子區', office: HH_BIP_TAICHUNG, parks: ['潭子科技產業園區']},
+      {city: '台中市', district: '梧棲區', office: HH_BIP_TAICHUNG, parks: ['臺中港科技產業園區']},
+      {city: '台中市', district: '大里區', office: HH_BIP_TAICHUNG, parks: ['臺中軟體園區']}
+    ];
+
+    // 獨立列名的擴區需確認勞檢窗口，選擇時不預填收案機關。
+    const HH_PARKS_PENDING_INSPECTION_OFFICE = {
+      '高雄軟體園區(二期)': HH_BIP,
+      '屏東科技產業園區(擴區)': HH_BIP_KAOPING
+    };
+    // 中央機關產業園區的管理分局，僅用於已列入園區清單的所在地。
+    const HH_CENTRAL_PARK_MANAGERS = {
+      [`${HH_BIP}臺北分局`]: ['基隆市', '台北市', '新北市', '桃園市', '新竹市', '新竹縣', '宜蘭縣', '花蓮縣'],
+      [HH_BIP_TAICHUNG]: ['苗栗縣', '台中市', '彰化縣', '南投縣'],
+      [`${HH_BIP}臺南分局`]: ['雲林縣', '嘉義市', '嘉義縣', '台南市'],
+      [HH_BIP_KAOPING]: ['高雄市', '屏東縣', '台東縣']
+    };
     const HH_FORM_ADMIN_UNITS = [
       ...Object.values(HH_CITY_AGENCY),
       ...HH_SCIENCE_PARKS,
+      ...HH_BIP_INSPECTION_OFFICES,
       ...Object.keys(HH_REGIONAL_CENTERS)
     ];
 
@@ -198,6 +227,17 @@ const HH_ATTACHMENT_MAX_BYTES = HH_ATTACHMENT_MAX_MB * 1048576;
       return units;
     }
 
+    function getHhParkJurisdiction(city, park) {
+      if (!HH_PARKS_BY_CITY[city]?.split('|').includes(park)) return {};
+      const route = HH_AUTHORIZED_PARK_ROUTES.find(entry => entry.city === city && entry.parks.includes(park));
+      if (route) return {inspectionOffice: route.office, district: route.district};
+      const pendingOffice = HH_PARKS_PENDING_INSPECTION_OFFICE[park];
+      if (pendingOffice) return {pendingOffice};
+      const managementOffice = Object.keys(HH_CENTRAL_PARK_MANAGERS)
+        .find(office => HH_CENTRAL_PARK_MANAGERS[office].includes(city));
+      return {managementOffice};
+    }
+
     function refreshHhParkSelect(keep) {
       const select = document.getElementById('hhPark');
       const city = document.getElementById('hhCitySelect')?.value || '';
@@ -212,7 +252,37 @@ const HH_ATTACHMENT_MAX_BYTES = HH_ATTACHMENT_MAX_MB * 1048576;
           select.appendChild(opt);
         });
       }
-      select.value = [...select.options].some(o => o.value === current) ? current : '';
+      const normalizePark = name => name.normalize('NFKC').replace(/臺/g, '台');
+      select.value = [...select.options].find(option => normalizePark(option.value) === normalizePark(current))?.value || '';
+    }
+
+    function refreshHhAdminUnit(savedOffice) {
+      const adminSelect = document.getElementById('hhAdminUnit');
+      if (!adminSelect) return;
+      const city = document.getElementById('hhCitySelect')?.value || '';
+      const district = document.getElementById('hhDistSelect')?.value;
+      const park = document.getElementById('hhInPark')?.checked ? document.getElementById('hhPark')?.value : '';
+      const {inspectionOffice, district: parkDistrict, pendingOffice, managementOffice} = getHhParkJurisdiction(city, park);
+      const previous = savedOffice ?? adminSelect.value;
+      const districtMismatch = inspectionOffice && district !== parkDistrict;
+      const units = inspectionOffice ? (districtMismatch ? [] : [inspectionOffice]) : getHhAdminUnitsForCity(city);
+      if (pendingOffice) units.push(pendingOffice);
+      const savedParkOffice = managementOffice && savedOffice?.startsWith(HH_BIP);
+      if (city && !inspectionOffice && !savedParkOffice && savedOffice && !units.includes(savedOffice)) units.push(savedOffice);
+
+      let placeholder = '請選擇所屬勞動檢查單位';
+      if (!city) placeholder = '請先選擇縣市';
+      if (districtMismatch) placeholder = '請先核對園區所在的鄉鎮市區';
+      adminSelect.replaceChildren(new Option(placeholder, ''), ...units.map(unit => new Option(unit, unit)));
+      const preferred = pendingOffice ? savedOffice : previous;
+      adminSelect.value = units.includes(preferred) ? preferred : (pendingOffice ? '' : units[0] || '');
+
+      const hint = document.getElementById('hhParkJurisdictionHint');
+      if (!hint) return;
+      if (districtMismatch) hint.textContent = `此園區位於${parkDistrict}，請核對鄉鎮市區。`;
+      else if (pendingOffice) hint.textContent = '請先向園區確認勞檢管轄，再選擇所屬勞動檢查單位。';
+      else if (managementOffice) hint.textContent = `園區由${managementOffice}管理。請依所在地確認所屬勞動檢查單位。`;
+      else hint.textContent = '';
     }
 
     function toggleHhParkPicker() {
@@ -225,6 +295,7 @@ const HH_ATTACHMENT_MAX_BYTES = HH_ATTACHMENT_MAX_MB * 1048576;
       } else {
         refreshHhParkSelect();
       }
+      refreshHhAdminUnit();
     }
 
     /**
@@ -232,31 +303,15 @@ const HH_ATTACHMENT_MAX_BYTES = HH_ATTACHMENT_MAX_MB * 1048576;
      */
     function onHhCityChange() {
       const city = document.getElementById('hhCitySelect')?.value || '';
-      const adminSelect = document.getElementById('hhAdminUnit');
       const distSel = document.getElementById('hhDistSelect');
-      if (!adminSelect || !distSel) return;
-
-      const keepAdmin = adminSelect.value;
+      if (!distSel) return;
       const keepDist = distSel.value;
-      if (!city) {
-        adminSelect.innerHTML = '<option value="">請先選擇縣市</option>';
-        distSel.innerHTML = '<option value="">請先選擇縣市</option>';
-        refreshHhParkSelect('');
-        return;
-      }
-
-      const units = getHhAdminUnitsForCity(city);
-      adminSelect.innerHTML = '<option value="">請選擇所屬勞動檢查單位</option>' +
-        units.map(u => `<option value="${u}">${u}</option>`).join('');
-      if (units.includes(keepAdmin)) adminSelect.value = keepAdmin;
-      else if (HH_CITY_AGENCY[city]) adminSelect.value = HH_CITY_AGENCY[city];
-      else if (units[0]) adminSelect.value = units[0];
-
       const districts = HH_DISTRICTS[city] || [];
-      distSel.innerHTML = '<option value="">請選擇鄉鎮市區</option>' +
-        districts.map(d => `<option value="${d}">${d}</option>`).join('');
+      distSel.innerHTML = `<option value="">${city ? '請選擇鄉鎮市區' : '請先選擇縣市'}</option>` +
+        districts.map(district => `<option value="${district}">${district}</option>`).join('');
       if (districts.includes(keepDist)) distSel.value = keepDist;
       refreshHhParkSelect();
+      refreshHhAdminUnit();
     }
 
     /**
@@ -429,6 +484,7 @@ window.HH_GEO_DATA = HH_GEO_DATA;
 window.onHhCityChange = onHhCityChange;
 window.toggleHhParkPicker = toggleHhParkPicker;
 window.refreshHhParkSelect = refreshHhParkSelect;
+window.refreshHhAdminUnit = refreshHhAdminUnit;
 window.toggleSubItems = toggleSubItems;
 window.addContractorUnit = addContractorUnit;
 window.removeContractorRow = removeContractorRow;
@@ -453,7 +509,7 @@ const ALL_ADMIN_UNITS_LIST = [
   '國科會新竹科學園區管理局',
   '國科會中部科學園區管理局',
   '國科會南部科學園區管理局',
-  '經濟部產業園區管理局',
+  ...HH_BIP_INSPECTION_OFFICES,
   '北區職業安全衛生中心',
   '中區職業安全衛生中心',
   '南區職業安全衛生中心'

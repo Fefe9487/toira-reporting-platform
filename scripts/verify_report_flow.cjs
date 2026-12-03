@@ -26,6 +26,29 @@ function session() {
 }
 const known = 'RW-115-09001';
 
+test('園區路由依園區及所在地比對，管理分局不作為一般產業園區的勞檢窗口', () => {
+  const context = vm.createContext({window: {}});
+  const source = fs.readFileSync(path.join(root, 'js/data/geo_data.js'), 'utf8');
+  vm.runInContext(source, context);
+  const route = (city, park) => plain(context.getHhParkJurisdiction(city, park));
+  const bip = '經濟部產業園區管理局';
+  const kaoping = `${bip}高屏分局`;
+  const taichung = `${bip}臺中分局`;
+  assert.deepEqual(route('高雄市', '高雄軟體園區'), {inspectionOffice: bip, district: '前鎮區'});
+  assert.deepEqual(route('高雄市', '成功物流園區'), {inspectionOffice: kaoping, district: '前鎮區'});
+  assert.deepEqual(route('高雄市', '楠梓科技產業園區第三期園區'), {inspectionOffice: bip, district: '楠梓區'});
+  assert.deepEqual(route('台中市', '臺中港科技產業園區'), {inspectionOffice: taichung, district: '梧棲區'});
+  assert.deepEqual(route('台中市', '臺中港關連產業園區'), {managementOffice: taichung});
+  assert.deepEqual(route('台北市', '南港軟體產業園區'), {managementOffice: `${bip}臺北分局`});
+  assert.deepEqual(route('桃園市', '林口（工三）產業園區'), {managementOffice: `${bip}臺北分局`});
+  assert.deepEqual(route('雲林縣', '雲林產業園區'), {managementOffice: `${bip}臺南分局`});
+  assert.deepEqual(route('屏東縣', '屏東產業園區'), {managementOffice: kaoping});
+  assert.deepEqual(route('高雄市', '高雄軟體園區(二期)'), {pendingOffice: bip});
+  assert.deepEqual(route('屏東縣', '屏東科技產業園區(擴區)'), {pendingOffice: kaoping});
+  assert.deepEqual(route('高雄市', '屏東科技產業園區'), {});
+  assert.deepEqual(route('高雄市', ''), {});
+});
+
 test('單筆取消同步更新清單與詳情，並停用重寄',()=>{
   const s=session(), data=s.ctx.DEMO_HAZARD_CASES[known];
   s.ctx.confirm=()=>false;

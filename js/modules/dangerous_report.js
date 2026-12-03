@@ -21,15 +21,24 @@ let currentHhStep = 1;
           alert('作業地址或 GPS 位置請擇一填寫！');
           return false;
         }
-        if (!document.getElementById('hhDistSelect')?.value) {
+        const district = document.getElementById('hhDistSelect')?.value;
+        if (!district) {
           alert('請選擇鄉鎮市區');
           return false;
         }
-        if (document.getElementById('hhInPark')?.checked && !document.getElementById('hhPark')?.value) {
+        const inPark = document.getElementById('hhInPark')?.checked;
+        const park = inPark ? document.getElementById('hhPark')?.value : '';
+        if (inPark && !HH_PARKS_BY_CITY[city]?.split('|').includes(park)) {
           alert('請選擇與所在地縣市相符的產業園區');
           return false;
         }
-        if (!document.getElementById('hhAdminUnit')?.value) {
+        const route = getHhParkJurisdiction(city, park);
+        if (route.district && district !== route.district) {
+          alert(`此園區位於${route.district}，請核對鄉鎮市區。`);
+          return false;
+        }
+        const adminOffice = document.getElementById('hhAdminUnit')?.value;
+        if (!adminOffice || (route.inspectionOffice && adminOffice !== route.inspectionOffice)) {
           alert('請選擇所屬勞動檢查單位');
           return false;
         }
@@ -497,16 +506,13 @@ let currentHhStep = 1;
       }
       const distSel = document.getElementById('hhDistSelect');
       if (distSel && data.dist) distSel.value = String(data.dist).replace(/臺/g, '台');
-      const adminUnit = document.getElementById('hhAdminUnit');
-      if (adminUnit && data.adminOffice) adminUnit.value = data.adminOffice;
-
       const inPark = document.getElementById('hhInPark');
-      const parkSel = document.getElementById('hhPark');
-      if (inPark && data.industrialPark) {
-        inPark.checked = true;
-        if (typeof toggleHhParkPicker === 'function') toggleHhParkPicker();
-        if (parkSel) parkSel.value = data.industrialPark;
+      if (inPark) {
+        inPark.checked = Boolean(data.industrialPark);
+        toggleHhParkPicker();
+        if (inPark.checked) refreshHhParkSelect(data.industrialPark);
       }
+      refreshHhAdminUnit(data.adminOffice);
 
       // 3. 作業單位資訊
       const primUnit = document.getElementById('hhPrimaryUnit');
@@ -863,13 +869,28 @@ let currentHhStep = 1;
                 </div>
                 <div class="form-field-group">
                   <label>鄉鎮市區 <span class="form-req">*</span></label>
-                  <select class="search-input" id="hhDistSelect" required>
+                  <select class="search-input" id="hhDistSelect" onchange="refreshHhAdminUnit()" required>
                     <option value="板橋區" selected>板橋區</option>
                     <option value="三重區">三重區</option>
                     <option value="新莊區">新莊區</option>
                     <option value="中和區">中和區</option>
                     <option value="新店區">新店區</option>
                   </select>
+                </div>
+              </div>
+              <div class="form-field-group" style="margin-top:12px;">
+                <label for="hhInPark">是否位於產業園區</label>
+                <div>
+                  <label style="display:inline-flex; align-items:center; gap:8px; font-weight:500; cursor:pointer;">
+                    <input type="checkbox" id="hhInPark" onchange="toggleHhParkPicker()"> 是
+                  </label>
+                </div>
+              </div>
+              <div class="form-field-group" id="hhParkRow" style="display:none; margin-top:12px;">
+                <label>產業園區名稱 <span class="form-req">*</span></label>
+                <div style="flex:1; min-width:0;">
+                  <select class="search-input" id="hhPark" style="width:100%;" aria-describedby="hhParkJurisdictionHint" onchange="refreshHhAdminUnit()"><option value="">請先選擇縣市</option></select>
+                  <div id="hhParkJurisdictionHint" aria-live="polite" style="font-size:12px; color:#475569; line-height:1.5;"></div>
                 </div>
               </div>
               <div class="form-field-group" style="margin-top:12px;">
@@ -887,7 +908,6 @@ let currentHhStep = 1;
                   <option value="國家科學及技術委員會新竹科學園區管理局">國家科學及技術委員會新竹科學園區管理局</option>
                   <option value="國家科學及技術委員會中部科學園區管理局">國家科學及技術委員會中部科學園區管理局</option>
                   <option value="國家科學及技術委員會南部科學園區管理局">國家科學及技術委員會南部科學園區管理局</option>
-                  <option value="經濟部產業園區管理局">經濟部產業園區管理局</option>
                 </select>
               </div>
             </div>
@@ -911,20 +931,6 @@ let currentHhStep = 1;
                 <div class="form-field-group">
                   <label>作業地址</label>
                   <input type="text" class="search-input hh-addr-val" id="hhEngineeringAddress" value="新北市五股區五工一路3號" placeholder="請輸入作業地址（與 GPS 擇一）">
-                </div>
-
-                <div class="form-field-group" style="align-items:flex-start;">
-                  <label style="margin-top:4px;">是否位於產業園區</label>
-                  <div style="flex:1;">
-                    <label style="display:inline-flex; align-items:center; gap:8px; font-weight:500; cursor:pointer;">
-                      <input type="checkbox" id="hhInPark" onchange="toggleHhParkPicker()"> 是
-                    </label>
-                    <div style="font-size:12px; color:#64748b; margin-top:4px; line-height:1.5;">自行確認作業地點是否位於園區範圍；此欄不影響勞動檢查單位的選擇。</div>
-                  </div>
-                </div>
-                <div class="form-field-group" id="hhParkRow" style="display:none;">
-                  <label>產業園區名稱 <span class="form-req">*</span></label>
-                  <select class="search-input" id="hhPark"><option value="">請先選擇縣市</option></select>
                 </div>
 
                 <!-- 2. GPS位置 (GPS和輸入框在同一行) -->
