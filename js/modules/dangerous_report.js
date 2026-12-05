@@ -650,7 +650,7 @@ let currentHhStep = 1;
     }
 
     function submitHazardFlow() {
-      if (currentHhStep !== 4) return;
+      if (currentHhStep !== 4 || window.currentRole === 'filmInspection') return;
       const existing = DEMO_HAZARD_CASES[currentHazardCaseNo];
       if (currentHazardMode === 'edit' && (!existing || existing.status === '取消')) {
         alert('此案件不存在或已取消，無法儲存變更。請返回案件列表重新查詢。');
@@ -678,7 +678,7 @@ let currentHhStep = 1;
       submitted.completionNoticeHistory = history;
       submitted.completionNotice = createHazardCompletionNotice(submitted, existing?.completionNotice?.version || 0);
       const catalogRow = inspectionCaseCatalog.find(row=>row.id === caseNo);
-      const row = {id:caseNo, company:data.notifierCompany, unit:data.contractorUnit, workName:data.workName, region:data.city + data.dist, workRange:hhRocDate(data.startDate) + ' ~ ' + hhRocDate(data.endDate), submitDate:catalogRow?.submitDate || hhRocDate(today), status:data.status, readAt:data.readAt, scale:false};
+      const row = buildHazardCaseRow(data, catalogRow?.submitDate || hhRocDate(today));
       if (catalogRow) Object.assign(catalogRow,row);
       else inspectionCaseCatalog.unshift(row);
       const completedTitle = currentHazardMode === 'edit' ? '展示通報資料已更新' : '展示通報已完成';
@@ -691,6 +691,16 @@ let currentHhStep = 1;
       const [year,month,day] = String(value).split('-');
       return (Number(year) - 1911) + '/' + month + '/' + day;
     }
+
+    function buildHazardCaseRow(data, submitDate) {
+      return {
+        id: data.caseNo, company: data.notifierCompany, unit: data.contractorUnit,
+        workName: data.workName, region: data.city + data.dist,
+        workRange: `${hhRocDate(data.startDate)} ~ ${hhRocDate(data.endDate)}`,
+        submitDate, status: data.status, readAt: data.readAt, scale: false
+      };
+    }
+
     function collectHhReportData() {
       const value = id => document.getElementById(id)?.value.trim() || '';
       const riskAssessment = getHhRiskAssessmentData();
@@ -701,13 +711,32 @@ let currentHhStep = 1;
         try { saved = JSON.parse(row.dataset.savedLocation || '{}'); } catch { /* New points have no saved metadata. */ }
         return {...saved,address:row.querySelector('.extra-point-desc')?.value.trim() || '',gps:row.querySelector('.extra-point-gps')?.value.trim() || ''};
       }).filter(loc=>loc.address || loc.gps);
-      return {email:value('hhNotificationEmail'),notifierCompany:value('hhNotifierCompany'),notifierName:value('hhNotifierName'),notifierPhone:value('hhNotifierPhone'),relation:document.getElementById('hhRelation').checked?'交付承攬':'自行作業',contractors:document.getElementById('hhRelation').checked?[...document.querySelectorAll('#hhContractorRows .contractor-input')].map(inp=>inp.value.trim()).filter(Boolean):[],city:value('hhCitySelect'),dist:value('hhDistSelect'),adminOffice:value('hhAdminUnit'),industrialPark:document.getElementById('hhInPark').checked?value('hhPark'):'',contractorUnit:value('hhPrimaryUnit'),contractorTaxId:value('hhTaxId'),workName:value('hhWorkName'),startDate:value('hhStartDate'),endDate:value('hhEndDate'),locations:[firstLocation,...extraLocations],categories:[...document.querySelectorAll('#hhItemsGroup .checkbox-item')].filter(item=>item.querySelector('.sub-items-container input:checked')).map(item=>item.dataset.category),subItems:[...document.querySelectorAll('#hhItemsGroup .sub-items-container input:checked')].map(cb=>cb.closest('label').textContent.trim()),attachments:[...document.querySelectorAll('#hhAttachmentList .hh-att-name')].map(el=>el.textContent.trim()),riskFiles:riskAssessment.files,riskAssessment};
+      const workItems = [...document.querySelectorAll('#hhItemsGroup .sub-items-container input:checked')];
+      return {
+        email: value('hhNotificationEmail'), notifierCompany: value('hhNotifierCompany'),
+        notifierName: value('hhNotifierName'), notifierPhone: value('hhNotifierPhone'),
+        relation: document.getElementById('hhRelation').checked ? '交付承攬' : '自行作業',
+        contractors: document.getElementById('hhRelation').checked
+          ? [...document.querySelectorAll('#hhContractorRows .contractor-input')].map(inp => inp.value.trim()).filter(Boolean) : [],
+        city: value('hhCitySelect'), dist: value('hhDistSelect'), adminOffice: value('hhAdminUnit'),
+        industrialPark: document.getElementById('hhInPark').checked ? value('hhPark') : '',
+        contractorUnit: value('hhPrimaryUnit'), contractorTaxId: value('hhTaxId'),
+        workName: value('hhWorkName'), startDate: value('hhStartDate'), endDate: value('hhEndDate'),
+        locations: [firstLocation, ...extraLocations],
+        categories: [...document.querySelectorAll('#hhItemsGroup .checkbox-item')]
+          .filter(item => item.querySelector('.sub-items-container input:checked')).map(item => item.dataset.category),
+        workItemIds: workItems.map(cb => cb.dataset.workId).filter(Boolean),
+        subItems: workItems.map(cb => cb.closest('label').textContent.trim()),
+        attachments: [...document.querySelectorAll('#hhAttachmentList .hh-att-name')].map(el => el.textContent.trim()),
+        riskFiles: riskAssessment.files, riskAssessment
+      };
     }
 
     /**
      * 危險作業線上通報主入口 (支援 mode = 'add' 新增模式 與 mode = 'edit' 編輯模式)
      */
     function openHazardCaseDialog(mode = 'add', caseParam = null) {
+      if (window.currentRole === 'filmInspection') return;
       const editing = mode === 'edit';
       let caseData = null;
       let dialogTitle = '新增危險作業線上通報';
@@ -1161,22 +1190,50 @@ let currentHhStep = 1;
      */
     const HH_DETAIL_WORK_IDS = {"墜落": ["roof", "rope", "tower-crane", "derrick-crane", "construction-lift", "gondola", "filming-edge"], "倒塌": ["formwork", "scaffold", "deep-excavation"], "火災爆炸": ["petrochemical", "filming-explosives"], "局限空間": ["sewer", "wastewater", "fermentation", "hot-spring"], "溺斃": ["filming-water"]};
 
+    function normalizeHhWorkItemLabel(text) {
+      return text.replace(/^\s*[（(][一二三四五六七八九十]+[）)]\s*/, '')
+        .replace('設施規則第二百二十五條第二項所定之繩索作業', '第二百二十五條第二項所定之繩索作業').replace(/\s+/g, '').replace(/[。.]$/, '');
+    }
+
     function getHhDetailCategories(data) {
       const saved = Array.isArray(data.categories) ? [...new Set(data.categories.filter(value => typeof value === 'string').map(value => value.trim()).filter(value => value && value !== '特殊申報'))] : [];
       if (saved.length) return saved;
-      const normalize = text => text.replace(/^\s*\([一二三四五六七八九十]+\)\s*/, '').replace('設施規則第二百二十五條第二項所定之繩索作業', '第二百二十五條第二項所定之繩索作業').replace(/\s+/g, '');
-      const items = Array.isArray(data.subItems) ? data.subItems.filter(value => typeof value === 'string').map(normalize) : [];
+      const items = Array.isArray(data.subItems) ? data.subItems.filter(value => typeof value === 'string').map(normalizeHhWorkItemLabel) : [];
       return Object.entries(HH_DETAIL_WORK_IDS).filter(([, ids]) => ids.some(id => {
         const label = HH_TOIRA_WORK_CATALOG.operations[id]?.label;
-        return label && items.includes(normalize(label));
+        return label && items.includes(normalizeHhWorkItemLabel(label));
       })).map(([category]) => category);
     }
 
+    // 使用不同縣市的展示案件驗證跨轄區查閱。
+    [
+      { caseNo: 'RW-115-09008', workId: 'filming-edge', category: '墜落',
+        city: '台北市', dist: '信義區', adminOffice: '臺北市勞動檢查處', workName: '屋頂場景拍攝（展示）' },
+      { caseNo: 'RW-115-09009', workId: 'filming-explosives', category: '火災爆炸',
+        city: '台中市', dist: '中區', adminOffice: '臺中市勞動檢查處', workName: '特效場景拍攝（展示）' },
+      { caseNo: 'RW-115-09010', workId: 'filming-water', category: '溺斃',
+        city: '高雄市', dist: '旗津區', adminOffice: '高雄市政府勞工局勞動檢查處', workName: '海上場景拍攝（展示）' }
+    ].forEach(({ workId, category, ...sample }) => {
+      const company = '影視製作示範單位';
+      const data = {
+        ...sample, notifierCompany: company, contractorUnit: company, relation: '自行作業',
+        startDate: '2026-12-08', endDate: '2026-12-09', submittedAt: '2026/12/5 09:00:00',
+        status: '待確認', categories: [category], workItemIds: [workId],
+        subItems: [HH_TOIRA_WORK_CATALOG.operations[workId].label], locations: []
+      };
+      DEMO_HAZARD_CASES[data.caseNo] = data;
+      inspectionCaseCatalog.push(buildHazardCaseRow(data, '115/12/05'));
+    });
+
     function openHazardCaseDetail(caseNo, defaultWorkName) {
       const data = Object.prototype.hasOwnProperty.call(DEMO_HAZARD_CASES, caseNo) ? DEMO_HAZARD_CASES[caseNo] : null;
+      const isFilmInspection = window.currentRole === 'filmInspection';
+      if (isFilmInspection && !getFilmCaseWorkIds(data).length) { alert('此帳號僅可查閱影視作業通報。'); return; }
       if (!data) { alert('找不到此案件，請返回案件列表重新查詢。'); return; }
-      if (defaultWorkName && !data.workName) data.workName = defaultWorkName;
-      const notice = ensureHazardCompletionNotice(data);
+      if (defaultWorkName && !data.workName && !isFilmInspection) data.workName = defaultWorkName;
+      const notice = isFilmInspection
+        ? ensureHazardCompletionNotice({ ...data, completionNotice: data.completionNotice && { ...data.completionNotice } })
+        : ensureHazardCompletionNotice(data);
       const isCancelled = data.status === '取消';
       const isRead = isCancelled ? Boolean(data.readAt) : data.status === '已備查';
       let inspectionActions = '';
@@ -1186,8 +1243,8 @@ let currentHhStep = 1;
       const detailHtml = `<div class="case-detail-container report-detail" data-case-no="${portalEscape(caseNo)}">
         <div class="report-view-meta"><span>通報時間：${portalEscape(notice.submittedAt)}</span>${isCancelled ? '<span class="report-case-status cancelled">取消</span>' : ''}</div>
         ${renderHazardReportDocument(doc)}
-        ${getHazardCompletionPanelHtml(data)}
-        <div class="back-btn-box">${inspectionActions}${getHazardCompletionActionsHtml(data)}<button class="btn-back" type="button" onclick="closeVDialog()">關閉</button></div>
+        ${isFilmInspection ? '' : getHazardCompletionPanelHtml(data)}
+        <div class="back-btn-box">${inspectionActions}${isFilmInspection ? '' : getHazardCompletionActionsHtml(data)}<button class="btn-back" type="button" onclick="closeVDialog()">關閉</button></div>
       </div>`;
       openVDialog({title:'通報案件資料',titleMsg:'',maxWidth:'1120px',hideFooter:true,bodyHtml:detailHtml});
     }

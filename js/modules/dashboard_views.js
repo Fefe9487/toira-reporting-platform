@@ -8,6 +8,8 @@
       const container = document.getElementById('mainWorkspaceCard');
       if (!container) return;
 
+      if (window.currentRole === 'filmInspection') viewKey = 'caseSearch';
+
       switch(viewKey) {
         // --- 6大系統管理功能 ---
         case 'msgTemplate':

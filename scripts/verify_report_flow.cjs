@@ -18,8 +18,8 @@ function session() {
     alert:message=>alerts.push(message),confirm:()=>true,setTimeout(){},openHhCalendarPopup(){},clearHhDateRange(){},closeHhDateRangePicker(){},
     closeVDialog(){},renderView(){},openVDialog:options=>dialogs.push(options),renderPortalOfficeLinks(){},getPortalLinks:()=>({toiraUrl:'https://example.test/toira'}),
     HH_ATTACHMENT_MAX_MB:15,HH_ATTACHMENT_MAX_BYTES:15*1048576,hhInclusiveDayCount:()=>5,
-    roleMenuData:{},HH_TOIRA_WORK_CATALOG:{operations:{},tasks:{}},portalEscape:value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))});
-  for (const file of ['js/modules/report_document.js','js/modules/case_search.js','js/modules/dangerous_report.js','js/modules/risk_assessment.js','js/modules/case_completion.js','js/modules/construction_report.js']) vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+    roleMenuData:{},portalEscape:value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))});
+  for (const file of ['js/data/toira_work_catalog.js','js/modules/report_document.js','js/modules/case_search.js','js/modules/dangerous_report.js','js/modules/risk_assessment.js','js/modules/case_completion.js','js/modules/construction_report.js']) vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
   Object.assign(ctx,ctx.window);
   const run = code=>vm.runInContext(code,ctx);
   return {ctx,run,element,selectors,alerts,dialogs};
@@ -245,7 +245,7 @@ test('勞檢可組合通報類型、公司和作業日期，並匯出相同的�
   assert.deepEqual(ids(),[]);
   assert.match(element('case-search-results').innerHTML,/case-download-csv" disabled/);
   ctx.resetCaseSearch();
-  assert.equal(ids().length,7);
+  assert.equal(ids().length,ctx.inspectionCaseCatalog.length);
 
   element('caseCompanyFilter').value='';
   element('caseRegionFilter').value='';
@@ -261,6 +261,72 @@ test('勞檢可組合通報類型、公司和作業日期，並匯出相同的�
   const quotedCsv=ctx.createInspectionCasesCsv([{company:'含"引號",公司',workName:' =內容'}]);
   assert.ok(quotedCsv.includes('"含""引號"",公司"'));
   assert.ok(quotedCsv.includes('"\x27 =內容"'));
+});
+
+test('影視業查閱跨轄區且只顯示符合的危險作業案件', () => {
+  const {ctx, element, dialogs, alerts} = session();
+  const role = 'filmInspection';
+  const ids = () => Array.from(ctx.getCaseSearchResult(role).rows, row => row.id);
+  ctx.window.currentRole = role;
+  const [edge, effects, water] = ids();
+  const records = ctx.DEMO_HAZARD_CASES;
+  const scale = 'SC-115-09005';
+  assert.deepEqual(ids(), ['RW-115-09008', 'RW-115-09009', 'RW-115-09010']);
+  assert.equal(new Set(ids().map(id => records[id].adminOffice)).size, 3);
+
+  delete records[water].workItemIds;
+  records[water].subItems[0] = `（一） ${records[water].subItems[0].replace(/。$/, '')}`;
+  records[edge].workItemIds.push('filming-water', 'roof');
+  records[known].workName = '開放水域影視拍攝';
+  records[scale].workItemIds = ['filming-water'];
+  assert.deepEqual(ids(), [edge, effects, water]);
+
+  const view = ctx.getCaseSearchViewHtml();
+  assert.match(view, /全部影視作業通報，共 3 筆/);
+  assert.doesNotMatch(view, /批次取消|批次改派|備查功能|title="編輯"|case-download-csv/);
+  element('caseFilmWorkItemFilter').value = 'filming-water';
+  element('caseWorkStart').value = '2026-12-08';
+  element('caseWorkEnd').value = '2026-12-08';
+  ctx.applyInspectionCaseFilters();
+  assert.deepEqual(ids(), [edge, water]);
+  assert.equal(ctx.getCaseSearchResult('inspection').rows.length, ctx.inspectionCaseCatalog.length);
+  ctx.searchCasesByCompany(records[known].notifierCompany);
+  assert.deepEqual(ids(), []);
+  assert.match(element('case-search-results').innerHTML, /找不到符合/);
+  ctx.resetCaseSearch();
+  assert.deepEqual(ids(), [edge, effects, water]);
+
+  ctx.openHazardCaseDetail(water);
+  assert.match(dialogs.at(-1).bodyHtml, /海上場景拍攝/);
+  assert.doesNotMatch(dialogs.at(-1).bodyHtml, /確認已讀|再次寄送|下載通報完成檔案/);
+  assert.equal(records[water].completionNotice, undefined);
+  for (const id of [known, scale]) ctx.openHazardCaseDetail(id);
+  assert.equal(dialogs.length, 1);
+  assert.match(alerts.at(-1), /僅可查閱影視作業通報/);
+  assert.equal(ctx.cancelHazardCase(edge), false);
+  ctx.applyInspectionCaseStatus([edge], '取消');
+  assert.equal(records[edge].status, '待確認');
+});
+
+test('危險作業送出或修正後，影視查閱依當次勾選更新', () => {
+  const {ctx, run, selectors} = session();
+  const role = 'filmInspection';
+  const ids = () => Array.from(ctx.getCaseSearchResult(role).rows, row => row.id);
+  for (const name of ['validateHhWorkInfo', 'validateHhWorkSelection', 'validateHhRiskAssessment', 'validateHhNotificationEmail']) ctx[name] = () => true;
+  const select = (...workIds) => selectors.set('#hhItemsGroup .sub-items-container input:checked', workIds.map(workId => ({
+    dataset: {workId}, closest: () => ({textContent: run(`HH_TOIRA_WORK_CATALOG.operations['${workId}'].label`)})
+  })));
+  select('roof', 'filming-water');
+  run("currentHazardMode='add';currentHazardCaseNo='';currentHhStep=4;");
+  ctx.submitHazardFlow();
+  const {id} = ctx.inspectionCaseCatalog[0];
+  assert.deepEqual(plain(ctx.DEMO_HAZARD_CASES[id].workItemIds), ['roof', 'filming-water']);
+  assert.ok(ids().includes(id));
+  select('roof');
+  run(`currentHazardMode='edit';currentHazardCaseNo='${id}';currentHhStep=4;`);
+  ctx.submitHazardFlow();
+  assert.deepEqual(plain(ctx.DEMO_HAZARD_CASES[id].workItemIds), ['roof']);
+  assert.ok(!ids().includes(id));
 });
 
 test('編輯保留各次通知快照，且快照不遞迴夾帶歷史紀錄',()=>{

@@ -1,8 +1,8 @@
 /* =========================================================
- * menu_config.js - 三大角色選單資料定義 (Role-Based Menu Config)
+ * menu_config.js - 角色選單資料定義 (Role-Based Menu Config)
  * ========================================================= */
     /* =========================================================
-     * 1. 三大角色選單資料定義 (Role-Based Menu Config)
+     * 1. 角色選單資料定義 (Role-Based Menu Config)
      * ========================================================= */
     const roleMenuData = {
       // 1. 事業單位：通報案件查詢、廠商維護 (依需求移除帳號維護，改由頁首個人資料進入)
@@ -27,6 +27,15 @@
           { type: "link", key: "caseSearch", title: "通報案件查詢", icon: "file-text", active: true },
           { type: "link", key: "localMaintain", title: "地方通報網站維護", icon: "map-pin" },
           { type: "link", key: "workplaceMaintain", title: "危評維護", icon: "shield-alert" }
+        ]
+      },
+
+      filmInspection: {
+        roleName: "影視業查閱",
+        roleDetail: "勞檢跨轄區查閱",
+        userName: "影視業查閱專用帳號",
+        menus: [
+          { type: "link", key: "caseSearch", title: "影視作業通報查詢", icon: "file-text", active: true }
         ]
       },
 

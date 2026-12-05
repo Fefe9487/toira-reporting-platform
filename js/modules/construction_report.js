@@ -352,6 +352,7 @@
     }
 
     function submitScaleFlow() {
+      if (window.currentRole === 'filmInspection') return;
       if (currentScaleStep !== 3) return;
       const existing = DEMO_HAZARD_CASES[currentScaleCaseNo];
       if (currentScaleMode === 'edit' && (!existing || existing.status === '取消')) {
@@ -441,6 +442,7 @@
      * 一定規模作業線上通報主入口 (比照危險作業通報三階段模式)
      */
     function openScaleCaseDialog(mode = 'add', caseParam = null) {
+      if (window.currentRole === 'filmInspection') return;
       currentScaleMode = (mode === 'edit') ? 'edit' : 'add';
       currentScaleStep = 1;
 

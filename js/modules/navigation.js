@@ -10,6 +10,11 @@
     function setSystemRole(roleKey) {
       if (!roleKey) roleKey = 'inspection';
       const data = roleMenuData[roleKey] || roleMenuData.admin;
+      const isFilmInspection = roleKey === 'filmInspection';
+      if (roleKey !== currentRole && (isFilmInspection || currentRole === 'filmInspection') &&
+          document.getElementById('vDialogOverlay')?.classList.contains('active')) {
+        closeVDialog();
+      }
       currentRole = roleKey;
       window.currentRole = roleKey;
 
@@ -21,6 +26,9 @@
 
       const roleDetailEl = document.getElementById('sidebarRoleDetail');
       if (roleDetailEl) roleDetailEl.textContent = data.roleDetail;
+
+      const profileButton = document.querySelector('.btn-profile');
+      if (profileButton) profileButton.style.display = isFilmInspection ? 'none' : '';
 
       const roleSelectorEl = document.getElementById('roleSelector');
       if (roleSelectorEl && roleSelectorEl.value !== roleKey) {
@@ -142,6 +150,7 @@
     });
 
     function handleProfileClick() {
+      if (window.currentRole === 'filmInspection') return;
       clearAllMenuSelection();
       currentActiveKey = 'accountMaintain';
       window.currentActiveKey = 'accountMaintain';

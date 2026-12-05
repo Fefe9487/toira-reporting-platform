@@ -2,9 +2,15 @@
  * case_search.js - 通報案件查詢、批次審核與改派管轄單位
  * ========================================================= */
 
-    const caseCompanyKeyword = { inspection: '', admin: '' };
+    const caseCompanyKeyword = { inspection: '', filmInspection: '', admin: '' };
+    const filmCaseWorkItems = {
+      'filming-edge': '高處影視拍攝',
+      'filming-explosives': '爆破影視拍攝',
+      'filming-water': '開放水域影視拍攝'
+    };
     const inspectionFilterFields = {
       type: 'caseTypeFilter',
+      filmWorkItem: 'caseFilmWorkItemFilter',
       workStart: 'caseWorkStart',
       workEnd: 'caseWorkEnd',
       reportStart: 'caseRptStart',
@@ -16,7 +22,7 @@
     };
     const caseSortFields = { '案件編號': 'id', '事業單位': 'company', '作業單位': 'unit' };
     const caseTypeNames = { hazard: '危險作業通報', scale: '一定規模以上工程通報' };
-    let inspectionCaseFilters = {};
+    const inspectionCaseFilters = { inspection: {}, filmInspection: {} };
     let caseFilingEnabled = false;
 
     var inspectionCaseCatalog = [
@@ -35,6 +41,21 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function canFilterInspectionCases(role) {
+      return role === 'inspection' || role === 'filmInspection';
+    }
+
+    function getFilmCaseWorkIds(data) {
+      if (!data || data.caseType === 'scale' || Array.isArray(data.scaleItems)) return [];
+      const ids = Object.keys(filmCaseWorkItems);
+      if (Array.isArray(data.workItemIds)) return ids.filter(id => data.workItemIds.includes(id));
+
+      // 舊案只有通報項目文字，以原項目的完整名稱比對。
+      if (!Array.isArray(data.subItems)) return [];
+      const items = new Set(data.subItems.filter(label => typeof label === 'string').map(normalizeHhWorkItemLabel));
+      return ids.filter(id => items.has(normalizeHhWorkItemLabel(HH_TOIRA_WORK_CATALOG.operations[id].label)));
     }
 
     function canConfirmCaseRead() {
@@ -68,6 +89,7 @@
     }
 
     function applyInspectionCaseStatus(ids, status) {
+      if (window.currentRole === 'filmInspection') return;
       if (status === '已備查' && !canConfirmCaseRead()) return;
       ids.forEach(id => {
         const row = inspectionCaseCatalog.find(item => item.id === id);
@@ -107,11 +129,14 @@
       const role = window.currentRole || 'admin';
       const isCompany = role === 'company';
       const isInspection = role === 'inspection';
+      const isFilmInspection = role === 'filmInspection';
       const isAdmin = role === 'admin';
-      const isInspectionOrAdmin = isInspection || isAdmin;
+      const canFilter = canFilterInspectionCases(role);
+      const showCompanyFields = canFilter || isAdmin;
+      const pageTitle = isFilmInspection ? '影視作業通報查詢' : '通報案件查詢';
       const companyKeyword = caseCompanyKeyword[role] || '';
       const canFileCases = canConfirmCaseRead();
-      const filters = isInspection ? inspectionCaseFilters : {};
+      const filters = inspectionCaseFilters[role] || {};
       const selected = (key, value) => filters[key] === value ? ' selected' : '';
       const batchCountHtml = `<span id="batchSelectCountInfo" style="font-size: 14.5px; color:#64748b; margin-left:6px;">(已勾選 <b id="batchSelectCount" style="color:#0288d1;">0</b> 筆)</span>`;
 
@@ -174,12 +199,13 @@
             <span class="page-title-icon">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
             </span>
-            <span class="page-title-text">通報案件查詢</span>
+            <span class="page-title-text">${pageTitle}</span>
           </div>
-          <span class="page-breadcrumb">首頁 > 通報管理 > 通報案件查詢</span>
+          <span class="page-breadcrumb">首頁 > 通報管理 > ${pageTitle}</span>
         </div>
 
         ${topButtonsHtml}
+        ${isFilmInspection ? '<p class="case-search-summary" style="margin-bottom:12px;">可查閱全國的高處、爆破及開放水域影視拍攝通報。</p>' : ''}
         ${isAdmin ? `
           <p id="caseFilingHelp" style="margin:0 0 12px; color:#475569; font-size:14px;"
             ${canFileCases ? '' : 'hidden'}>在案件詳情按「確認已讀」即可備查。</p>
@@ -187,7 +213,7 @@
 
         <!-- 查詢條件區塊: [作業日起迄, 通報日起迄, 所在地區 (縣市), 作業名稱] -->
         <div class="search-filter-card">
-          ${isInspectionOrAdmin ? `
+          ${showCompanyFields ? `
             <form class="case-company-search" onsubmit="event.preventDefault(); searchCasesByCompany(this.elements.company.value)">
               <div class="search-filter-item">
                 <label for="caseCompanyFilter">公司或單位</label>
@@ -205,6 +231,15 @@
                 <select class="v-select" id="caseTypeFilter" style="padding:7px 12px; font-size:15px;">
                   <option value="">全部通報類型</option>
                   ${Object.entries(caseTypeNames).map(([value, label]) => `<option value="${value}"${selected('type', value)}>${label}</option>`).join('')}
+                </select>
+              </div>
+              ` : ''}
+              ${isFilmInspection ? `
+              <div class="search-filter-item">
+                <label for="caseFilmWorkItemFilter">影視作業項目：</label>
+                <select class="v-select" id="caseFilmWorkItemFilter" style="padding:7px 12px; font-size:15px;">
+                  <option value="">全部影視作業</option>
+                  ${Object.entries(filmCaseWorkItems).map(([id, label]) => `<option value="${id}"${selected('filmWorkItem', id)}>${label}</option>`).join('')}
                 </select>
               </div>
               ` : ''}
@@ -251,7 +286,7 @@
                 <label for="caseWorkNameFilter">作業名稱：</label>
                 <input type="text" class="v-input" id="caseWorkNameFilter" value="${escCaseText(filters.workName)}" placeholder="請輸入作業名稱關鍵字" style="width:210px; padding:7px 12px; font-size: 15px;">
               </div>
-              ${isInspectionOrAdmin ? `
+              ${showCompanyFields ? `
               <!-- 作業單位 -->
               <div class="search-filter-item">
                 <label for="caseContractorFilter">作業單位：</label>
@@ -291,11 +326,11 @@
       const role = window.currentRole || 'admin';
       const results = document.getElementById('case-search-results');
       const input = document.getElementById('caseCompanyFilter');
-      if (!results || !input || (role !== 'inspection' && role !== 'admin')) return;
+      if (!results || !input || (!canFilterInspectionCases(role) && role !== 'admin')) return;
 
       caseCompanyKeyword[role] = keyword.trim();
-      if (role === 'inspection') {
-        inspectionCaseFilters = Object.fromEntries(Object.entries(inspectionFilterFields).map(([key, id]) => [
+      if (canFilterInspectionCases(role)) {
+        inspectionCaseFilters[role] = Object.fromEntries(Object.entries(inspectionFilterFields).map(([key, id]) => [
           key, document.getElementById(id)?.value.trim() || ''
         ]));
       }
@@ -306,15 +341,15 @@
     }
 
     function applyInspectionCaseFilters() {
-      if (window.currentRole !== 'inspection') return;
+      if (!canFilterInspectionCases(window.currentRole)) return;
       const input = document.getElementById('caseCompanyFilter');
       if (input) searchCasesByCompany(input.value);
     }
 
     function resetCaseSearch() {
       const role = window.currentRole || 'admin';
-      if (role === 'inspection' || role === 'admin') caseCompanyKeyword[role] = '';
-      if (role === 'inspection') inspectionCaseFilters = {};
+      if (canFilterInspectionCases(role) || role === 'admin') caseCompanyKeyword[role] = '';
+      if (canFilterInspectionCases(role)) inspectionCaseFilters[role] = {};
       renderView('caseSearch');
       document.getElementById('caseCompanyFilter')?.focus();
     }
@@ -327,9 +362,9 @@
       return `${String(gregorianYear).padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
     }
 
-    function getInspectionFilteredCases(filters) {
+    function getInspectionFilteredCases(filters, sourceRows) {
       const { type, workStart, workEnd, reportStart, reportEnd, region, workName, contractor, sort } = filters;
-      const rows = inspectionCaseCatalog.filter(row => {
+      const rows = sourceRows.filter(row => {
         if (type && type !== (row.scale ? 'scale' : 'hazard')) return false;
         if (region && !row.region?.replace(/臺/g, '台').startsWith(region)) return false;
         if (workName && !row.workName?.toLowerCase().includes(workName.toLowerCase())) return false;
@@ -350,13 +385,22 @@
     }
 
     function getCaseSearchResult(role) {
-      const rows = role === 'inspection' ? getInspectionFilteredCases(inspectionCaseFilters) : inspectionCaseCatalog;
+      const filters = inspectionCaseFilters[role];
+      let scopeRows = inspectionCaseCatalog;
+      if (role === 'filmInspection') {
+        scopeRows = inspectionCaseCatalog.filter(row => {
+          if (row.scale) return false;
+          const ids = getFilmCaseWorkIds(DEMO_HAZARD_CASES[row.id]);
+          return filters.filmWorkItem ? ids.includes(filters.filmWorkItem) : ids.length > 0;
+        });
+      }
+      const rows = filters ? getInspectionFilteredCases(filters, scopeRows) : scopeRows;
       const keyword = caseCompanyKeyword[role] || '';
       if (!keyword) return { keyword, matchingCompanies: [], selectedCompany: '', rows };
       const searchText = keyword.toLowerCase();
       const matchingCompanies = [...new Set(rows.flatMap(getCaseCompanyNames))]
         .filter(name => name.toLowerCase().includes(searchText));
-      const exactCompany = inspectionCaseCatalog.some(row => getCaseCompanyNames(row).includes(keyword));
+      const exactCompany = scopeRows.some(row => getCaseCompanyNames(row).includes(keyword));
       const selectedCompany = exactCompany ? keyword : matchingCompanies.length === 1 ? matchingCompanies[0] : '';
       return {
         keyword, matchingCompanies, selectedCompany,
@@ -377,8 +421,8 @@
 
     function getCaseSearchResultsHtml(role) {
       const isInspection = role === 'inspection';
-      const isAdmin = role === 'admin';
-      const isInspectionOrAdmin = isInspection || isAdmin;
+      const isFilmInspection = role === 'filmInspection';
+      const showCompanyFields = canFilterInspectionCases(role) || role === 'admin';
       const { keyword, matchingCompanies, selectedCompany, rows } = getCaseSearchResult(role);
       if (keyword && !selectedCompany) {
         const message = matchingCompanies.length
@@ -424,7 +468,7 @@
           return `
             <button class="action-btn view" title="閱讀通報資料" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
           `;
-        } else if (isAdmin) {
+        } else if (role === 'admin' || isFilmInspection) {
           return `
             <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
           `;
@@ -464,12 +508,12 @@
         return `<td style="text-align:center;"><input type="checkbox" class="case-checkbox" value="${caseNo}" onchange="updateSelectedCount()" style="cursor:pointer; width:16px; height:16px;"></td>`;
       };
 
-      const hasFilters = isInspection && Object.entries(inspectionCaseFilters).some(([key, value]) => key !== 'sort' && value);
+      const hasFilters = canFilterInspectionCases(role) && Object.entries(inspectionCaseFilters[role]).some(([key, value]) => key !== 'sort' && value);
       const resultLabel = selectedCompany
         ? `「${escCaseText(selectedCompany)}」的相關案件`
-        : hasFilters ? '篩選結果' : '全部案件';
+        : hasFilters ? '篩選結果' : isFilmInspection ? '全部影視作業通報' : '全部案件';
       return `
-        ${isInspectionOrAdmin ? getCaseSearchSummaryHtml(role, `${resultLabel}，共 ${rows.length} 筆`, rows.length > 0) : ''}
+        ${showCompanyFields ? getCaseSearchSummaryHtml(role, `${resultLabel}，共 ${rows.length} 筆`, rows.length > 0) : ''}
         <!-- 案件列表: [勾選, 案件編號, (事業單位, 作業單位), 作業名稱, 所在地區, 作業日起迄, 通報日, 操作] -->
         <div class="v-table-wrap" id="case-list-wrap">
           <table class="v-table">
@@ -477,7 +521,7 @@
               <tr>
                 ${checkColTh}
                 <th>案件編號</th>
-                ${isInspectionOrAdmin ? '<th>事業單位</th><th>作業單位</th>' : ''}
+                ${showCompanyFields ? '<th>事業單位</th><th>作業單位</th>' : ''}
                 <th>作業名稱</th>
                 <th>所在地區</th>
                 <th>作業日起迄</th>
@@ -490,14 +534,17 @@
                 const scaleBadge = row.scale
                   ? ' <span style="display:inline-block; white-space:nowrap; background:#e0f2fe; color:#0369a1; font-size: 13.5px; padding:2px 8px; border-radius:4px; font-weight:600; margin-left:6px;">一定規模</span>'
                   : '';
-                const orgCols = isInspectionOrAdmin
+                const orgCols = showCompanyFields
                   ? `<td><strong>${escCaseText(row.company)}</strong></td><td>${escCaseText(row.unit)}</td>`
+                  : '';
+                const filmItems = isFilmInspection
+                  ? getFilmCaseWorkIds(DEMO_HAZARD_CASES[row.id]).map(id => filmCaseWorkItems[id]).join('、')
                   : '';
                 return `<tr>
                   ${checkColTd(row.id, row.status)}
                   <td><code>${escCaseText(row.id)}</code></td>
                   ${orgCols}
-                  <td><strong>${escCaseText(row.workName)}</strong>${scaleBadge}</td>
+                  <td><strong>${escCaseText(row.workName)}</strong>${scaleBadge}${filmItems ? `<br><small>${escCaseText(filmItems)}</small>` : ''}</td>
                   <td>${escCaseText(row.region)}</td>
                   <td>${escCaseText(row.workRange)}</td>
                   <td>${escCaseText(row.submitDate)}</td>
@@ -505,10 +552,10 @@
                     ${actionButtons(row.id, row.status)}
                   </td>
                 </tr>`;
-              }).join('') || `<tr><td class="v-table-center" colspan="${(isInspectionOrAdmin ? 8 : 6) + Number(hasCaseSelection)}">查無符合條件的通報案件。</td></tr>`}
+              }).join('') || `<tr><td class="v-table-center" colspan="${(showCompanyFields ? 8 : 6) + Number(hasCaseSelection)}">查無符合條件的通報案件。</td></tr>`}
             </tbody>
           </table>
-          ${!isInspectionOrAdmin && rows.length ? `
+          ${!showCompanyFields && rows.length ? `
             <div class="table-footer">
               <span>顯示第 1 至 ${rows.length} 筆，共 ${rows.length} 筆</span>
               <div class="pagination-btns">
@@ -623,6 +670,7 @@
      * 勞檢機構案件列表：批次改派管轄單位功能
      * ============================================================= */
     function openBatchReassignDialog() {
+      if (window.currentRole === 'filmInspection') return;
       const checked = document.querySelectorAll('.case-checkbox:checked');
       if (checked.length === 0) {
         alert('請先勾選欲進行【批次改派】的通報案件！');
@@ -683,6 +731,7 @@
     }
 
     function submitBatchReassign() {
+      if (window.currentRole === 'filmInspection') return;
       const checked = document.querySelectorAll('.case-checkbox:checked');
       if (checked.length === 0) {
         alert('請先勾選欲進行【批次改派】的通報案件！');
