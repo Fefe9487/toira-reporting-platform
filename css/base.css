@@ -17,15 +17,15 @@
   --text-main: #1e293b;
   --text-muted: #64748b;
   --bg-color: #f1f5f9;
-  --main-bg: #f4f6f8;
+  --main-bg: var(--bg-color);
   --topbar-bg: #ffffff;
   --card-bg: #ffffff;
   --border-color: #cbd5e1;
   --border-light: #e2e8f0;
 
   /* 側邊欄樣式變數 */
-  --sidebar-bg: #001e36;
-  --sidebar-hover: #0a2d4d;
+  --sidebar-bg: #000;
+  --sidebar-hover: #0f2537;
   --sidebar-active: #0288d1;
   --sidebar-text: #e2e8f0;
 

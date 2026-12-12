@@ -8,7 +8,7 @@ body {
   flex-direction: column;
   min-height: 100vh;
   background-color: var(--bg-color);
-  border-top: 4px solid var(--primary-color);
+  border-top: 4px solid #0b5394;
 }
 
 #loginView {
@@ -555,7 +555,7 @@ body {
     }
 
 /* Desktop public service entrance: formal agency navigation and readable information. */
-#loginView { background:#f4f6f8; color:#263746; }
+#loginView { font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif; background:#f4f6f8; color:#263746; }
 .portal-header { width:100%; padding:20px max(32px,calc((100% - 1200px)/2)); background:#fff; display:flex; justify-content:space-between; align-items:center; gap:24px; }
 .portal-brand { display:flex; align-items:center; gap:14px; color:#173e66; text-decoration:none; min-width:0; }
 .portal-brand img { width:58px; height:58px; object-fit:contain; flex-shrink:0; }
@@ -597,9 +597,13 @@ body {
 .portal-entry-grid .captcha-row { gap:8px; }
 .portal-entry-grid .captcha-row .form-control { width:112px !important; min-width:0; }
 .portal-entry-grid .register-prompt { font-size:13px; }
-.portal-entry-grid .form-control { border-radius:3px; }
-.portal-entry-grid .btn-submit { border-radius:3px; background:#174d7e; box-shadow:none; }
-.portal-entry-grid .btn-submit:hover { background:#103b63; }
+.portal-entry-grid .form-control { border-radius:8px; min-height:42px; font-size:14px; }
+.portal-entry-grid .form-control:not(:focus):not(.is-invalid) { border-color:#9e9e9e; }
+.portal-entry-grid .card-brand-header { border-bottom:1px solid #cbd6df; }
+.portal-entry-grid .btn-sso { background:#00796b; box-shadow:0 4px 12px rgba(0,121,107,.24); }
+.portal-entry-grid .btn-sso:hover { background:#00695c; }
+.portal-entry-grid .btn-submit { background:var(--primary-color); box-shadow:0 4px 12px rgba(2,136,209,.26); }
+.portal-entry-grid .btn-submit:hover { background:var(--primary-hover); }
 .preview-dashboard { border:0; background:transparent; font:inherit; font-size:13px; color:#225d8d; cursor:pointer; padding:4px; text-decoration:underline; text-underline-offset:4px; }
 .assessment-reasons { background:#fff; padding:22px 24px; margin-top:24px; border:1px solid #cbd6df; }
 .reason-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px; }

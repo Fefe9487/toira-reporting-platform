@@ -248,16 +248,16 @@
       background-color: #f8fafc;
       color: #475569;
       font-weight: 700;
-      font-size: 16px;
-      padding: 13px 18px;
+      font-size: 15px;
+      padding: 12px 16px;
       border-bottom: 1px solid #e2e8f0;
       white-space: nowrap;
     }
     .v-table td {
-      padding: 13px 18px;
+      padding: 10px 16px;
       border-bottom: 1px solid #f1f5f9;
       color: #1e293b;
-      font-size: 15.5px;
+      font-size: 14.5px;
       line-height: 1.6;
       vertical-align: middle;
     }
@@ -266,7 +266,7 @@
       font-family: monospace;
     }
     .v-table tr:hover {
-      background-color: #f8fafc;
+      background-color: #f1f5f9;
     }
     .v-table-center {
       text-align: center;
@@ -316,9 +316,9 @@
       align-items: center;
       justify-content: space-between;
       padding: 14px 18px;
-      font-size: 15px;
-      color: #64748b;
-      background: #fafafa;
+      font-size: 14px;
+      color: #475569;
+      background: #fafbfc;
       border-top: 1px solid #e2e8f0;
     }
     .pagination-btns {
@@ -544,7 +544,7 @@
       40%, 80% { transform: scale(1.01) translateX(6px); }
     }
     .v-dialog-header {
-      padding: 18px 26px;
+      padding: 16px 24px;
       border-bottom: 1px solid #e2e8f0;
       display: flex;
       align-items: center;
@@ -552,7 +552,7 @@
       background: #f8fafc;
     }
     .v-dialog-title {
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 700;
       color: #0f172a;
       display: flex;
@@ -585,7 +585,7 @@
       line-height: 1.6;
     }
     .v-dialog-footer {
-      padding: 16px 26px;
+      padding: 14px 24px;
       border-top: 1px solid #e2e8f0;
       background: #f8fafc;
       display: flex;
@@ -729,13 +729,13 @@
     }
     .v-dialog-card .v-table th,
     .v-dialog-body .v-table th {
-      font-size: 16px !important;
+      font-size: 15px !important;
       padding: 12px 16px;
     }
     .v-dialog-card .v-table td,
     .v-dialog-body .v-table td {
-      font-size: 15.5px !important;
-      padding: 12px 16px;
+      font-size: 14.5px !important;
+      padding: 10px 16px;
       line-height: 1.6;
     }
     .v-dialog-card button,
