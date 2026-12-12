@@ -1021,3 +1021,79 @@
     }
 
 
+
+/* 案件查詢、作業期間及日誌共用日曆 */
+#hhCalendarPopup {
+  --calendar-blue: #0277bd;
+  position: fixed;
+  z-index: 99999999;
+  width: min(330px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  background: white;
+  color: #263746;
+  border-radius: 8px;
+  box-shadow: 0 3px 14px rgb(15 23 42 / 22%), 0 2px 4px rgb(15 23 42 / 12%);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#hhCalendarPopup button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+}
+#hhCalendarPopup button:disabled { opacity: .4; cursor: not-allowed; }
+#hhCalendarPopup button:focus-visible { outline: 2px solid #174d7e; outline-offset: 1px; }
+#hhCalendarPopup button:enabled:hover { background: #e0f2fe; color: #075985; }
+.cal-summary, .cal-month, .cal-presets, .cal-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.cal-summary, .cal-month { justify-content: space-between; }
+.cal-summary { background: #f5f5f5; font-size: 12px; font-weight: 600; }
+.cal-summary b { color: var(--calendar-blue); }
+#hhCalendarPopup .cal-summary button { font-size: 20px; width: 24px; color: #475569; }
+.cal-presets { background: #fafafa; flex-wrap: wrap; }
+#hhCalendarPopup .cal-presets button {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  color: var(--calendar-blue);
+}
+.cal-month { font-size: 16px; padding-block: 6px; }
+#hhCalendarPopup .cal-month button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 26px;
+  line-height: 1;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: 4px 0;
+  padding: 0 10px 12px;
+}
+.cal-grid span { font-size: 12px; color: #64748b; line-height: 26px; font-weight: 600; }
+#hhCalendarPopup .cal-day { width: min(34px, 100%); height: 34px; border-radius: 50%; }
+#hhCalendarPopup [aria-current="date"] { border: 1px solid var(--calendar-blue); color: var(--calendar-blue); }
+#hhCalendarPopup .between { background: #e0f2fe; color: #075985; }
+#hhCalendarPopup .endpoint, #hhCalendarPopup .cal-confirm {
+  background: var(--calendar-blue);
+  color: white;
+  font-weight: 700;
+}
+#hhCalendarPopup .endpoint:enabled:hover, #hhCalendarPopup .cal-confirm:enabled:hover { background: #075985; color: white; }
+#hhCalendarPopup small { display: block; padding: 0 12px 8px; color: #92400e; }
+.cal-controls { border-top: 1px solid var(--border-light); font-size: 13px; }
+#hhCalendarPopup .cal-controls button { padding: 6px 12px; }
+.cal-controls button:first-child { margin-right: auto; color: #616161; }
