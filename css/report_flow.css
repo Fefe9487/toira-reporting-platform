@@ -718,16 +718,83 @@
       white-space: nowrap;
     }
 
+/* 案件操作鍵。僅套用於案件清單，保留各身分原有的操作項目。 */
+#case-list-wrap .action-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 6px;
+  vertical-align: middle;
+  color: white;
+  box-shadow: 0 2px 4px rgb(15 23 42 / 14%);
+  transition: background-color .15s, box-shadow .15s;
+}
+#case-list-wrap .action-btn + .action-btn { margin-inline-start: 3px; }
+#case-list-wrap .action-btn svg { width: 23px; height: 23px; stroke-width: 2.2; }
+#case-list-wrap .action-btn.edit { background: #0369a1; }
+#case-list-wrap .action-btn.edit:hover { background: #075985; }
+#case-list-wrap .action-btn.delete { background: #dc2626; color: white !important; }
+#case-list-wrap .action-btn.delete:hover { background: #b91c1c; }
+#case-list-wrap .action-btn.view { background: #4f46b5; }
+#case-list-wrap .action-btn.view:hover { background: #37308c; }
+#case-list-wrap .action-btn:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 25%); }
+
+/* 新增與編輯時由填報表單占滿視窗。一般詳情、確認及完成提示仍用共用彈窗。 */
+.v-dialog-overlay:has(.hazard-flow, .scale-report-flow) {
+  padding: 0;
+  height: 100dvh;
+  background: white;
+  backdrop-filter: none;
+}
+.v-dialog-card:has(.hazard-flow, .scale-report-flow) {
+  max-width: none !important; /* 共用 dialog.js 會指定行內 max-width */
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+.v-dialog-body:has(.hazard-flow, .scale-report-flow) {
+  --gutter: clamp(12px, 2vw, 26px);
+  padding: 0 var(--gutter);
+  scroll-padding-block: 84px 96px;
+  background: #f8fafc;
+}
+:is(.hazard-flow, .scale-report-flow) { min-height: 100%; }
+:is(.hazard-flow, .scale-report-flow) .step-pane.active { flex: 1 0 auto; }
+:is(.hazard-flow, .scale-report-flow) .flow-steps {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  flex-shrink: 0;
+  box-shadow: 0 2px 4px rgb(15 23 42 / 6%);
+  border-block: 10px solid white;
+  background-clip: padding-box;
+}
+:is(.hazard-flow, .scale-report-flow) .step-pane > div:last-child,
+.hazard-step-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: auto !important;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 14px var(--gutter);
+  border-top: 1px solid #dbe4ea;
+  background: white;
+}
 /* Four-step desktop reporting flow. */
 [hidden] { display:none !important; }
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[role="button"]:focus-visible { outline:3px solid #1d6c9c; outline-offset:3px; }
-.hazard-flow .flow-steps { position:sticky; top:-26px; z-index:2; margin:0; border-radius:6px; }
 .hazard-flow .flow-step { font-size:clamp(13px, 1.12vw, 15px); padding-inline:8px; }
 .hazard-flow .flow-step .step-num { flex-shrink:0; }
 .flow-step.completed { color:#187463; }
 .flow-step.completed .step-num { background:#10b981; }
 .hazard-flow .step-pane { min-width:0; }
-.hazard-flow .step-pane > div:last-child,.hazard-step-actions { position:sticky; bottom:-26px; background:#fff; border-top:1px solid #dbe4ea; padding:16px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; z-index:1; }
 .period-reminder { color:#64748b; font-size:12px; line-height:1.65; margin-top:8px; }
 .local-notice { border-top:1px solid #dbe4ea; margin-top:20px; padding:18px 0 0; }
 .local-notice > strong { font-size:14px; color:#365766; }
