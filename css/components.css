@@ -1024,7 +1024,7 @@
 
 /* 案件查詢、作業期間及日誌共用日曆 */
 #hhCalendarPopup {
-  --calendar-blue: #0277bd;
+  --calendar-blue: #007b91;
   position: fixed;
   z-index: 99999999;
   width: min(330px, 100vw - 24px);
@@ -1066,6 +1066,7 @@
   padding: 4px 8px;
   border: 1px solid currentColor;
   color: var(--calendar-blue);
+  border-radius: 16px;
 }
 .cal-month { font-size: 16px; padding-block: 6px; }
 #hhCalendarPopup .cal-month button {
@@ -1084,9 +1085,9 @@
   padding: 0 10px 12px;
 }
 .cal-grid span { font-size: 12px; color: #64748b; line-height: 26px; font-weight: 600; }
-#hhCalendarPopup .cal-day { width: min(34px, 100%); height: 34px; border-radius: 50%; }
+#hhCalendarPopup .cal-day { width: min(35px, 100%); height: 35px; border-radius: 50%; font-weight: 600; }
 #hhCalendarPopup [aria-current="date"] { border: 1px solid var(--calendar-blue); color: var(--calendar-blue); }
-#hhCalendarPopup .between { background: #e0f2fe; color: #075985; }
+#hhCalendarPopup .between { background: #138399; color: white; font-weight: 600; }
 #hhCalendarPopup .endpoint, #hhCalendarPopup .cal-confirm {
   background: var(--calendar-blue);
   color: white;

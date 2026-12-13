@@ -26,6 +26,15 @@ function session() {
 }
 const known = 'RW-115-09001';
 
+test('事業單位案件編號可檢視詳情，清單標示兩種通報類型',()=>{
+  const {ctx}=session();
+  const html=ctx.getCaseSearchViewHtml();
+  assert.match(html,/class="case-number" data-case-no="RW-115-09001"/);
+  assert.ok(html.includes('onclick="openHazardCaseDetail(this.dataset.caseNo)"'));
+  assert.match(html,/class="case-kind hazard">危險作業/);
+  assert.match(html,/class="case-kind scale">一定規模工程/);
+});
+
 test('單筆取消同步更新清單與詳情，並停用重寄',()=>{
   const s=session(), data=s.ctx.DEMO_HAZARD_CASES[known];
   s.ctx.confirm=()=>false;

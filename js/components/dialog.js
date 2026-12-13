@@ -67,7 +67,7 @@ let vDialogOriginalOverflow = "";
 
       titleEl.innerHTML = options.title || '編輯資料';
       if (options.titleMsg) {
-        titleEl.innerHTML += ` <span style="color:#ef4444; font-size: 13px; font-weight:normal;">${options.titleMsg}</span>`;
+        titleEl.innerHTML += ` <span class="dialog-subtitle" style="color:#ef4444; font-size: 13px; font-weight:normal;">${options.titleMsg}</span>`;
       }
       bodyEl.innerHTML = options.bodyHtml || '';
       submitTextEl.textContent = options.submitText || '儲存';

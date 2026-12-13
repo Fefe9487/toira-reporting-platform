@@ -399,7 +399,7 @@
       // 操作欄位按鈕：
       // - 勞檢機構: [審核, 檢視]
       // - 管理者:   [檢視]
-      // - 事業單位: [編輯, 刪除, 檢視]
+      // - 事業單位: [編輯, 取消, 檢視]
       const actionButtons = (caseNo, explicitStatus) => {
         let st = explicitStatus;
         if (!st) {
@@ -437,7 +437,7 @@
           }
           return `
             <button class="action-btn edit" title="編輯" onclick="openCaseEditDialog('${caseNo}', '高架橋梁外牆防蝕吊掛塗裝作業')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
-            <button class="action-btn delete" title="取消" data-case-no="${portalEscape(caseNo)}" onclick="cancelHazardCase(this.dataset.caseNo)" style="color:#dc2626;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg></button>
+            <button class="action-btn delete" title="取消" data-case-no="${portalEscape(caseNo)}" onclick="cancelHazardCase(this.dataset.caseNo)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg></button>
             <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
           `;
         }
@@ -487,17 +487,18 @@
             </thead>
             <tbody>
               ${rows.map(row => {
-                const scaleBadge = row.scale
-                  ? ' <span style="display:inline-block; white-space:nowrap; background:#e0f2fe; color:#0369a1; font-size: 13.5px; padding:2px 8px; border-radius:4px; font-weight:600; margin-left:6px;">一定規模</span>'
-                  : '';
+                const typeBadge = row.scale
+                  ? '<span class="case-kind scale">一定規模工程</span>'
+                  : '<span class="case-kind hazard">危險作業</span>';
                 const orgCols = isInspectionOrAdmin
                   ? `<td><strong>${escCaseText(row.company)}</strong></td><td>${escCaseText(row.unit)}</td>`
                   : '';
                 return `<tr>
                   ${checkColTd(row.id, row.status)}
-                  <td><code>${escCaseText(row.id)}</code></td>
+                  <td><button type="button" class="case-number" data-case-no="${escCaseText(row.id)}"
+                    onclick="openHazardCaseDetail(this.dataset.caseNo)" title="檢視通報資料"><code>${escCaseText(row.id)}</code></button></td>
                   ${orgCols}
-                  <td><strong>${escCaseText(row.workName)}</strong>${scaleBadge}</td>
+                  <td><strong>${escCaseText(row.workName)}</strong> ${typeBadge}</td>
                   <td>${escCaseText(row.region)}</td>
                   <td>${escCaseText(row.workRange)}</td>
                   <td>${escCaseText(row.submitDate)}</td>

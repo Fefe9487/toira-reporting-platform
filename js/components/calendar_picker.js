@@ -207,7 +207,7 @@
         cellsHtml += `<button type="button" class="cal-day ${state}" aria-label="${dateStr}"
           aria-pressed="${Boolean(state)}" ${dateStr === today ? 'aria-current="date"' : ''}
           ${beyondMax ? 'disabled title="超過可選期間"' : ''}
-          onclick="selectHhDateCell('${dateStr}', event)">${day}</button>`;
+          onclick="selectHhDateCell('${dateStr}', event)">${day}日</button>`;
       }
 
       popup.innerHTML = `
