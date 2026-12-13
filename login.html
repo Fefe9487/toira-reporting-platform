@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/components.css?v=20261213-company-ui">
   <link rel="stylesheet" href="css/dashboard.css?v=20261105-layout">
   <link rel="stylesheet" href="css/report_flow.css?v=20261213-company-ui">
-  <link rel="stylesheet" href="css/login.css?v=20261119-service-hours">
+  <link rel="stylesheet" href="css/login.css?v=20261213-entrance">
 </head>
 <body class="login-page">
 
@@ -37,31 +37,15 @@
       <div class="auth-container">
         <div class="card-brand-header"><h2>會員登入</h2><p>登入後辦理危險作業風險評估及通報。</p></div>
 
-        <!-- 頁籤導覽：僅保留「帳號登入」與「單一帳號登入」 -->
-        <div class="tab-header" role="tablist" aria-label="選擇登入方式">
-          <button class="tab-btn active" role="tab" aria-selected="true" id="tab-login" aria-controls="panel-login" tabindex="0" onclick="switchTab('login')">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            帳號登入
-          </button>
-          <button class="tab-btn" role="tab" aria-selected="false" id="tab-sso" aria-controls="panel-sso" tabindex="-1" onclick="switchTab('sso')">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            單一帳號登入
-          </button>
-        </div>
-
-        <div class="tab-content">
-          <!-- ============================================== -->
-          <!-- 頁籤一：帳號登入                               -->
-          <!-- ============================================== -->
-          <div class="tab-panel active" id="panel-login" role="tabpanel" aria-labelledby="tab-login">
+        <div class="login-body">
             <form id="loginForm" onsubmit="handleAccountLogin(event)" novalidate>
-              <!-- 帳號(email) -->
+              <!-- 帳號或電子信箱 -->
               <div class="form-group">
-                <label class="form-label" for="loginUsername">帳號(email) <span class="required">*</span></label>
+                <label class="form-label" for="loginUsername">帳號或電子信箱 <span class="required">*</span></label>
                 <div class="input-box">
-                  <input type="text" id="loginUsername" class="form-control" placeholder="請輸入帳號或電子信箱(email)" autocomplete="username" required>
+                  <input type="text" id="loginUsername" class="form-control" placeholder="請輸入帳號或電子信箱" autocomplete="username" required>
                 </div>
-                <div class="invalid-feedback" id="login-user-feedback">請輸入帳號(email)</div>
+                <div class="invalid-feedback" id="login-user-feedback">請輸入帳號或電子信箱</div>
               </div>
 
               <!-- 登入密碼 (右側放置「忘記密碼？」) -->
@@ -89,7 +73,7 @@
               <div class="form-group">
                 <label class="form-label" for="loginCaptcha">圖形驗證碼 <span class="required">*</span></label>
                 <div class="captcha-row">
-                  <input type="text" id="loginCaptcha" class="form-control" placeholder="4 位數" maxlength="4" autocomplete="off" required style="width: 140px;">
+                  <input type="text" id="loginCaptcha" class="form-control" placeholder="4 位數" maxlength="4" autocomplete="off" required>
                   <div class="captcha-canvas-wrap" onclick="refreshCaptcha('canvasLogin')" title="點擊換一張">
                     <canvas id="canvasLogin" width="120" height="42" aria-label="圖形驗證碼"></canvas>
                   </div>
@@ -108,33 +92,23 @@
               <!-- 確認登入按鈕 -->
               <button type="submit" class="btn-submit" id="btn-login-submit">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
-                登入平台
+                登入系統
               </button>
             </form>
 
+            <div class="login-divider">或使用其他方式登入</div>
+            <button type="button" class="btn-sso" onclick="simulateOshaSso()">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="1.5" y="4" width="21" height="16" rx="1" fill="none" stroke="currentColor" stroke-width="2"/>
+                <circle cx="8" cy="10" r="2.6"/><path d="M3.8 17a4.2 4.2 0 0 1 8.4 0zM14 8h6v2h-6zm0 4h5v2h-5z"/>
+              </svg>
+              事業單位證號登入
+            </button>
             <div class="register-prompt">
-              尚未擁有平台帳號？
+              尚未擁有系統帳號？
               <button type="button" class="btn-register-link" onclick="openRegisterModal()">立即註冊帳號 &raquo;</button>
+              <button type="button" class="activation-link" onclick="showActivationPreview()">沒收到開通信？申請重發開通信</button>
             </div>
-
-            <!-- 快捷視角預覽按鈕 -->
-            <div style="text-align: center; margin-top: 14px;">
-              <button type="button" class="preview-dashboard" onclick="showDashboardView('inspection')">展示預覽：登入後平台畫面 →</button>
-            </div>
-          </div>
-
-          <!-- ============================================== -->
-          <!-- 頁籤二：單一帳號登入 (OSHA One4All SSO)     -->
-          <!-- ============================================== -->
-          <div class="tab-panel" id="panel-sso" role="tabpanel" aria-labelledby="tab-sso">
-            <div style="padding: 24px 0 16px;">
-              <button type="button" class="btn-sso" onclick="simulateOshaSso()">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
-                單一帳號登入（展示預覽）
-              </button>
-              <p style="margin:14px 0 0; color:#475569; line-height:1.8;">已有職安署 One4All 事業單位單一帳號者，可使用單一帳號登入。尚未申請或忘記帳號密碼，請至<a href="https://one4all.osha.gov.tw/" target="_blank" rel="noopener noreferrer">事業單位單一帳號管理平台<span class="sr-only">（另開新分頁）</span></a>辦理。</p>
-            </div>
-          </div>
         </div>
       </div>
       </div>
@@ -194,6 +168,7 @@
     <!-- 頁尾 (Footer) - 放在 loginView 內部，切換後台時自動隱藏 -->
   <footer>
     <div class="footer-inner">
+      <button type="button" class="preview-dashboard" onclick="showDashboardView('inspection')">展示預覽：登入後平台畫面 →</button>
       <div>
         <p><strong>勞動部職業安全衛生署</strong> 版權所有 &copy; 2026 All Rights Reserved.</p>
         <div class="footer-meta">
@@ -354,7 +329,7 @@
   <script src="js/data/menu_config.js"></script>
   <script src="js/components/calendar_picker.js?v=20261213-company-ui"></script>
   <script src="js/components/dialog.js?v=20261213-company-ui"></script>
-  <script src="js/modules/auth.js"></script>
+  <script src="js/modules/auth.js?v=20261213-entrance"></script>
   <script src="js/modules/case_search.js?v=20261213-company-ui"></script>
   <script src="js/modules/system_admin.js"></script>
   <script src="js/modules/report_document.js?v=20261126-construction-contact"></script>

@@ -2,35 +2,6 @@
  * auth.js - 帳號登入、圖形驗證碼、註冊、SSO 與身分切換模組
  * ========================================================= */
     /* -------------------------------------------------------------
-     * 1. 頁籤切換控制 (Tab Switch: login vs sso)
-     * ------------------------------------------------------------- */
-    function switchTab(tabId) {
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('active');
-        btn.setAttribute('aria-selected', 'false');
-        btn.tabIndex = -1;
-      });
-      document.querySelectorAll('.tab-panel').forEach(panel => {
-        panel.classList.remove('active');
-      });
-
-      const activeBtn = document.getElementById('tab-' + tabId);
-      const activePanel = document.getElementById('panel-' + tabId);
-
-      if (activeBtn && activePanel) {
-        activeBtn.classList.add('active');
-        activeBtn.setAttribute('aria-selected', 'true');
-        activeBtn.tabIndex = 0;
-        activePanel.classList.add('active');
-      }
-
-      if (tabId === 'login') {
-        refreshCaptcha('canvasLogin');
-      }
-    }
-    window.switchTab = switchTab;
-
-    /* -------------------------------------------------------------
      * 2. 圖形驗證碼產生 (Canvas Dynamic Captcha)
      * ------------------------------------------------------------- */
     const captchaStore = {
@@ -338,10 +309,17 @@
     /* -------------------------------------------------------------
      * 6. 單一帳號登入展示 (OSHA SSO)
      * ------------------------------------------------------------- */
+    function showActivationPreview() {
+      openModal(
+        '申請重發開通信｜展示預覽',
+        '<p>正式平台會將開通信寄至註冊信箱。這裡是展示版，不會寄出電子郵件。</p>'
+      );
+    }
+
     function simulateOshaSso() {
       openModal(
-        "單一帳號登入｜展示預覽",
-        `<p style="margin-bottom:14px; color:#475569;">正式使用時，須先取得職安署 One4All 事業單位單一帳號，並於官方登入頁完成身分驗證。以下資料僅供展示登入後畫面，不會建立或驗證正式帳號。</p>
+        "事業單位證號登入｜展示預覽",
+        `<p style="margin-bottom:14px; color:#475569;">正式使用時，須先取得職安署 One4All 事業單位單一帳號，並於官方登入頁完成身分驗證。以下資料僅供展示登入後畫面，不會建立或驗證正式帳號。<a href="https://one4all.osha.gov.tw/" target="_blank" rel="noopener noreferrer">事業單位單一帳號管理平台（另開新分頁）</a></p>
          <div style="margin-bottom:14px;">
            <label style="display:block; font-size: 13px; font-weight:600; margin-bottom:4px;">事業單位統一編號 (8 碼)：</label>
            <input type="text" id="mock-idn" value="16541333" class="form-control" maxlength="8">
@@ -433,7 +411,6 @@
 
 
 // 全域導出
-window.switchTab = switchTab;
 window.captchaStore = captchaStore;
 window.generateCaptcha = generateCaptcha;
 window.refreshCaptcha = refreshCaptcha;
@@ -446,10 +423,3 @@ window.executeMockSsoCallback = executeMockSsoCallback;
 window.showForgotPasswordModal = showForgotPasswordModal;
 window.showDashboardView = showDashboardView;
 window.showLoginView = showLoginView;
-
-document.addEventListener('keydown', event => {
-  if (!event.target.matches('#tab-login,#tab-sso') || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-  event.preventDefault();
-  const next = event.key === 'Home' ? 'login' : event.key === 'End' ? 'sso' : event.target.id === 'tab-login' ? 'sso' : 'login';
-  switchTab(next); document.getElementById('tab-' + next).focus();
-});
