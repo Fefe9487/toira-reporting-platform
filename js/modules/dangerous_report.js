@@ -1241,7 +1241,7 @@ let currentHhStep = 1;
       if (window.currentRole === 'inspection' && isRead && !isCancelled) inspectionActions = `<button class="btn-cancel-case" type="button" data-case-no="${portalEscape(caseNo)}" onclick="cancelHazardCase(this.dataset.caseNo)">取消</button>`;
       const doc = notice.document;
       const detailHtml = `<div class="case-detail-container report-detail" data-case-no="${portalEscape(caseNo)}">
-        <div class="report-view-meta"><span>通報時間：${portalEscape(notice.submittedAt)}</span>${isCancelled ? '<span class="report-case-status cancelled">取消</span>' : ''}</div>
+        <div class="report-view-meta"><span>通報時間：${portalEscape(notice.submittedAt)}</span>${window.currentRole === 'company' || isCancelled ? companyReportStatusHtml(data.status) : ''}</div>
         ${renderHazardReportDocument(doc)}
         ${isFilmInspection ? '' : getHazardCompletionPanelHtml(data)}
         <div class="back-btn-box">${inspectionActions}${isFilmInspection ? '' : getHazardCompletionActionsHtml(data)}<button class="btn-back" type="button" onclick="closeVDialog()">關閉</button></div>

@@ -11,7 +11,7 @@
       if (!roleKey) roleKey = 'inspection';
       const data = roleMenuData[roleKey] || roleMenuData.admin;
       const isFilmInspection = roleKey === 'filmInspection';
-      if (roleKey !== currentRole && (isFilmInspection || currentRole === 'filmInspection') &&
+      if (roleKey !== currentRole && (roleKey === 'company' || isFilmInspection || currentRole === 'filmInspection') &&
           document.getElementById('vDialogOverlay')?.classList.contains('active')) {
         closeVDialog();
       }

@@ -174,6 +174,29 @@ test('管理者備查、勞檢取消；重複標讀保留首次閱讀時間',()=
   assert.match(s.ctx.getHazardCompletionActionsHtml(record),/disabled/);
 });
 
+test('派案與轉送後事業單位只看見已送報，退回與取消分開顯示',()=>{
+  const {ctx,dialogs,element,selectors}=session();
+  ctx.window.currentRole='inspection';
+  ctx.ALL_ADMIN_UNITS_LIST=['測試接收機構'];
+  selectors.set('.case-checkbox:checked',[{value:known},{value:'RW-115-09002'}]);
+  for (const [action,target] of [['派案','測試檢查員'],['轉送','測試接收機構']]) {
+    ctx.openInspectionRoute(action);
+    element('inspectionTarget').value=target;
+    dialogs.at(-1).onSubmit();
+    assert.ok(ctx.getCaseSearchViewHtml().includes(target));
+    ctx.window.currentRole='company';
+    const view=ctx.getCaseSearchViewHtml();
+    assert.match(view,/通報狀態/);
+    assert.match(view,/已送報/);
+    assert.match(view,/>取消<\/span>/);
+    ctx.openHazardCaseDetail(known);
+    assert.match(dialogs.at(-1).bodyHtml,/已送報/);
+    assert.doesNotMatch(view+dialogs.at(-1).bodyHtml,/已派員|已轉送|測試檢查員|測試接收機構/);
+    ctx.window.currentRole='inspection';
+  }
+  assert.match(ctx.companyReportStatusHtml('退回'),/>退回</);
+});
+
 test('各角色的案件清單與詳情都不顯示備查狀態',()=>{
   const {ctx, dialogs}=session();
   for (const role of ['admin','inspection','company']) {

@@ -711,6 +711,32 @@
       text-align: left;
       overflow-wrap: anywhere;
     }
+    .inspection-actions {
+      display: inline-grid;
+      grid-template-columns: repeat(2, 28px);
+      gap: 6px;
+      vertical-align: middle;
+    }
+    .inspection-action {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      color: white;
+      cursor: pointer;
+    }
+    .inspection-action.assign { background: #2196e8; }
+    .inspection-action.assign path { stroke-width: 4; }
+    .inspection-action.cancel { background: #e64179; }
+    .inspection-action.forward { background: #ea433e; }
+    .inspection-action.detail { background: #5141df; }
+    .inspection-action:hover { filter: brightness(.87); }
+    .inspection-route { color: #075985; white-space: normal; overflow-wrap: anywhere; }
+    #inspectionTarget { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; }
+
     #case-list-wrap {
       overflow-x: auto;
     }
@@ -931,6 +957,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .report-pdf-preview:hover { background:#edf5f8; }
 .report-view-meta { display:flex; justify-content:space-between; align-items:center; gap:16px; color:#6b808c; font-size:12px; margin-bottom:8px; }
 .report-case-status { padding:4px 12px; border-radius:4px; font-size:12px; font-weight:600; }
+.report-case-status.submitted, .report-case-status.returned {
+  display:inline-block; white-space:nowrap; padding:3px 10px; border-radius:99px;
+}
+.report-case-status.submitted { color:#166534; background:#dcfce7; border:1px solid #86efac; }
+.report-case-status.returned { color:#b91c1c; background:#fee2e2; border:1px solid #fecaca; }
 .report-case-status.cancelled { color:#677782; background:#eef1f4; }
 .report-detail .back-btn-box { position:sticky; bottom:-26px; background:#fff; padding:16px 0 0; margin-top:20px; border-top:1px solid #dce5eb; z-index:1; }
 .report-detail .completion-action-note { font-size:12px; color:#768995; text-align:left; }

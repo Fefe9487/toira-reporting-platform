@@ -1,5 +1,5 @@
 /* =========================================================
- * case_search.js - 通報案件查詢、批次審核與改派管轄單位
+ * case_search.js - 通報案件查詢、批次審核、派案與轉送
  * ========================================================= */
 
     const caseCompanyKeyword = { inspection: '', filmInspection: '', admin: '' };
@@ -125,6 +125,79 @@
       return true;
     }
 
+    // 派案、轉送資訊不寫入事業單位共用的案件資料。
+    const inspectionRoutes = new WeakMap();
+
+    function companyReportStatusHtml(status) {
+      if (status === '取消') return '<span class="report-case-status cancelled">取消</span>';
+      if (status === '退回' || status === '已退回') return '<span class="report-case-status returned">退回</span>';
+      return '<span class="report-case-status submitted">已送報</span>';
+    }
+
+    function inspectionActionsHtml(caseNo, viewOnly) {
+      const button = (name, style, path, handler) => `
+        <button type="button" class="inspection-action ${style}" title="${name}" aria-label="${name}"
+          data-case-no="${escCaseText(caseNo)}" onclick="${handler}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="${path}"/>
+          </svg>
+        </button>`;
+      const detail = button('細節', 'detail', 'M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6', 'openHazardCaseDetail(this.dataset.caseNo)');
+      if (viewOnly) return detail;
+      return `<div class="inspection-actions">
+        ${button('派案', 'assign', 'M3 12l6 6L21 6', "openInspectionRoute('派案', this.dataset.caseNo)")}
+        ${button('取消', 'cancel', 'M5 5l14 14 M19 5L5 19', 'cancelHazardCase(this.dataset.caseNo)')}
+        ${button('轉送', 'forward', 'M21 5v9H3 M9 8l-6 6 6 6', "openInspectionRoute('轉送', this.dataset.caseNo)")}
+        ${detail}
+      </div>`;
+    }
+
+    function openInspectionRoute(action, caseNo) {
+      if (window.currentRole !== 'inspection' || !['派案', '轉送'].includes(action)) return;
+      const batch = caseNo === undefined;
+      const ids = batch ? Array.from(document.querySelectorAll('.case-checkbox:checked'), cb => cb.value) : [caseNo];
+      if (!ids.length) {
+        alert('請先勾選欲批次' + action + '的通報案件！');
+        return;
+      }
+      const rows = ids.map(id => inspectionCaseCatalog.find(item => item.id === id));
+      const canRoute = () => window.currentRole === 'inspection' && rows.every(row => row && row.status !== '取消');
+      if (!canRoute()) return;
+      const operation = batch ? '批次' + action : action;
+      const assign = action === '派案';
+      const label = assign ? '承辦檢查員' : '接收勞動檢查機構';
+      openVDialog({
+        title: operation + '　' + (batch ? ids.length + ' 筆案件' : escCaseText(caseNo)),
+        maxWidth: '520px',
+        submitText: '確認' + operation,
+        bodyHtml: `
+          <p>${batch ? ids.map(escCaseText).join('、') : escCaseText(rows[0].workName)}</p>
+          <label for="inspectionTarget">${label}（必填）</label>
+          ${assign ? '<input class="search-input" id="inspectionTarget" maxlength="40" required placeholder="請輸入檢查員姓名">' :
+            `<select class="v-select" id="inspectionTarget" required>
+              <option value="">請選擇接收機構</option>
+              ${ALL_ADMIN_UNITS_LIST.map(unit => `<option>${escCaseText(unit)}</option>`).join('')}
+            </select>`}
+          <p>此為操作示範，重新整理後會清除結果，不會發送通知。</p>`,
+        onSubmit() {
+          if (!canRoute()) return;
+          const field = document.getElementById('inspectionTarget');
+          const target = field.value.trim();
+          if (!target) {
+            alert('請' + (assign ? '輸入' : '選擇') + label);
+            field.focus();
+            return;
+          }
+          const summary = (assign ? '已派員｜' : '已轉送｜') + target;
+          rows.forEach(row => inspectionRoutes.set(row, summary));
+          closeVDialog();
+          document.getElementById('case-search-results').innerHTML = getCaseSearchResultsHtml('inspection');
+          updateSelectedCount();
+        }
+      });
+    }
+
     function getCaseSearchViewHtml() {
       const role = window.currentRole || 'admin';
       const isCompany = role === 'company';
@@ -140,7 +213,7 @@
       const selected = (key, value) => filters[key] === value ? ' selected' : '';
       const batchCountHtml = `<span id="batchSelectCountInfo" style="font-size: 14.5px; color:#64748b; margin-left:6px;">(已勾選 <b id="batchSelectCount" style="color:#0288d1;">0</b> 筆)</span>`;
 
-      // 各角色依權限顯示新增、批次取消與改派，或備查操作。
+      // 各角色依權限顯示新增、批次派案、取消與轉送，或備查操作。
       let topButtonsHtml = '';
       if (isCompany) {
         topButtonsHtml = `
@@ -161,13 +234,17 @@
         topButtonsHtml = `
           <div class="button-group-row" style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-              <button class="btn-batch btn-batch-cancel" onclick="handleBatchAudit('取消')" style="background:#64748b; color:#fff; border:none; padding:7px 16px; border-radius:6px; font-weight:600; font-size: 14.5px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; transition:background 0.2s;">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+              <button type="button" class="btn-batch" onclick="openInspectionRoute('派案')" style="background:#087ac1;">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M3 12l6 6L21 6"/></svg>
+                批次派案
+              </button>
+              <button type="button" class="btn-batch btn-batch-cancel" onclick="handleBatchAudit('取消')" style="background:#c52b63;">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 5l14 14 M19 5L5 19"/></svg>
                 批次取消
               </button>
-              <button class="btn-batch btn-batch-reassign" onclick="openBatchReassignDialog()" style="background:#0288d1; color:#fff; border:none; padding:7px 16px; border-radius:6px; font-weight:600; font-size: 14.5px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; transition:background 0.2s;">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline></svg>
-                批次改派
+              <button type="button" class="btn-batch" onclick="openInspectionRoute('轉送')" style="background:#ce372f;">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 5v9H3 M9 8l-6 6 6 6"/></svg>
+                批次轉送
               </button>
               ${batchCountHtml}
             </div>
@@ -420,6 +497,7 @@
     }
 
     function getCaseSearchResultsHtml(role) {
+      const isCompany = role === 'company';
       const isInspection = role === 'inspection';
       const isFilmInspection = role === 'filmInspection';
       const showCompanyFields = canFilterInspectionCases(role) || role === 'admin';
@@ -441,7 +519,7 @@
       }
 
       // 操作欄位按鈕：
-      // - 勞檢機構: [審核, 檢視]
+      // - 勞檢機構: [派案, 取消, 轉送, 細節]
       // - 管理者:   [檢視]
       // - 事業單位: [編輯, 刪除, 檢視]
       const actionButtons = (caseNo, explicitStatus) => {
@@ -459,15 +537,7 @@
         const isViewOnly = (st === '取消');
 
         if (isInspection) {
-          // 勞檢機構：取消的案件只能檢視
-          if (isViewOnly) {
-            return `
-              <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
-            `;
-          }
-          return `
-            <button class="action-btn view" title="閱讀通報資料" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>
-          `;
+          return inspectionActionsHtml(caseNo, isViewOnly);
         } else if (role === 'admin' || isFilmInspection) {
           return `
             <button class="action-btn view" title="檢視" onclick="openHazardCaseDetail('${caseNo}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
@@ -526,6 +596,7 @@
                 <th>所在地區</th>
                 <th>作業日起迄</th>
                 <th>通報日</th>
+                ${isCompany ? '<th class="v-table-center">通報狀態</th>' : ''}
                 <th class="v-table-center">操作</th>
               </tr>
             </thead>
@@ -542,17 +613,19 @@
                   : '';
                 return `<tr>
                   ${checkColTd(row.id, row.status)}
-                  <td><code>${escCaseText(row.id)}</code></td>
+                  <td><code>${escCaseText(row.id)}</code>${isInspection && window.currentRole === 'inspection' && row.status !== '取消' && inspectionRoutes.has(row)
+                    ? `<br><small class="inspection-route">${escCaseText(inspectionRoutes.get(row))}</small>` : ''}</td>
                   ${orgCols}
                   <td><strong>${escCaseText(row.workName)}</strong>${scaleBadge}${filmItems ? `<br><small>${escCaseText(filmItems)}</small>` : ''}</td>
                   <td>${escCaseText(row.region)}</td>
                   <td>${escCaseText(row.workRange)}</td>
                   <td>${escCaseText(row.submitDate)}</td>
+                  ${isCompany ? `<td class="v-table-center">${companyReportStatusHtml(row.status)}</td>` : ''}
                   <td class="v-table-center" style="white-space:nowrap;">
                     ${actionButtons(row.id, row.status)}
                   </td>
                 </tr>`;
-              }).join('') || `<tr><td class="v-table-center" colspan="${(showCompanyFields ? 8 : 6) + Number(hasCaseSelection)}">查無符合條件的通報案件。</td></tr>`}
+              }).join('') || `<tr><td class="v-table-center" colspan="${(showCompanyFields ? 8 : 6) + Number(hasCaseSelection) + Number(isCompany)}">查無符合條件的通報案件。</td></tr>`}
             </tbody>
           </table>
           ${!showCompanyFields && rows.length ? `
@@ -666,97 +739,6 @@
       }
     }
 
-    /* =============================================================
-     * 勞檢機構案件列表：批次改派管轄單位功能
-     * ============================================================= */
-    function openBatchReassignDialog() {
-      if (window.currentRole === 'filmInspection') return;
-      const checked = document.querySelectorAll('.case-checkbox:checked');
-      if (checked.length === 0) {
-        alert('請先勾選欲進行【批次改派】的通報案件！');
-        return;
-      }
-      const caseIds = Array.from(checked).map(cb => cb.value);
-
-      const bodyHtml = `
-        <div style="display:flex; flex-direction:column; gap:16px;">
-          <!-- 勾選案件摘要清單 -->
-          <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:12px 14px;">
-            <div style="font-size: 13px; color:#0369a1; font-weight:bold; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-              已選取 ${caseIds.length} 筆通報案件準備改派：
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px;">
-              ${caseIds.map(id => `<span style="background:#ffffff; border:1px solid #7dd3fc; color:#0284c7; padding:2px 8px; border-radius:4px; font-size: 12.5px; font-family:monospace; font-weight:600;">${id}</span>`).join('')}
-            </div>
-          </div>
-
-          <!-- 選擇管轄勞動檢查單位 -->
-          <div class="form-field-group">
-            <label style="font-size: 13.5px; font-weight:600; color:#334155; margin-bottom:6px; display:block;">
-              新管轄勞動檢查單位 <span class="form-req" style="color:#ef4444;">*</span>
-            </label>
-            <select class="v-select" id="reassignTargetUnit" style="width:100%; padding:9px 12px; font-size: 13.5px; border:1px solid #cbd5e1; border-radius:6px; background:#fff;" required>
-              <option value="">-- 請選擇管轄勞動檢查單位 --</option>
-              ${ALL_ADMIN_UNITS_LIST.map(u => `<option value="${u}">${u}</option>`).join('')}
-            </select>
-          </div>
-
-          <!-- 改派原因與備註說明 -->
-          <div class="form-field-group">
-            <label style="font-size: 13.5px; font-weight:600; color:#334155; margin-bottom:6px; display:block;">
-              改派原因／備註說明 <span style="font-size: 12px; font-weight:normal; color:#64748b;">(選填)</span>
-            </label>
-            <textarea class="v-textarea" id="reassignReason" rows="3" placeholder="例如：依工程跨區實際作業地調整、轄區管轄權移交更正、廠商申報資料修正等" style="width:100%; padding:8px 12px; font-size: 13.5px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit; resize:vertical; box-sizing:border-box;"></textarea>
-          </div>
-
-          <!-- 操作按鈕列 (與案件通報完全一致) -->
-          <div style="display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:14px; padding-top:16px; border-top:1px solid #e2e8f0;">
-            <button type="button" class="v-btn v-btn-cancel" onclick="closeVDialog()" style="padding:9px 22px; font-size: 14px; font-weight:600; border-radius:6px; cursor:pointer; background:#fff; border:1px solid #cbd5e1; color:#475569;">取消</button>
-            <button type="button" class="btn-add" onclick="submitBatchReassign()" style="background:#16a34a; padding:9px 24px; font-size: 14px; font-weight:700; border-radius:6px; border:none; color:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.08);">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              確認改派
-            </button>
-          </div>
-        </div>
-      `;
-
-      openVDialog({
-        title: '批次改派管轄勞動檢查單位',
-        titleMsg: '※ 將勾選案件重新指派至指定勞動檢查機構審查列管',
-        maxWidth: '650px',
-        hideFooter: true,
-        bodyHtml: bodyHtml
-      });
-    }
-
-    function submitBatchReassign() {
-      if (window.currentRole === 'filmInspection') return;
-      const checked = document.querySelectorAll('.case-checkbox:checked');
-      if (checked.length === 0) {
-        alert('請先勾選欲進行【批次改派】的通報案件！');
-        return;
-      }
-      const caseIds = Array.from(checked).map(cb => cb.value);
-
-      const targetUnit = document.getElementById('reassignTargetUnit')?.value;
-      const reason = document.getElementById('reassignReason')?.value.trim();
-
-      if (!targetUnit) {
-        alert('請選擇欲改派的新管轄勞動檢查單位！');
-        return;
-      }
-
-      const confirmText = '確定要將以下 ' + caseIds.length + ' 筆案件改派至【' + targetUnit + '】嗎？\n\n案件清單：\n' + caseIds.join(', ') + (reason ? ('\n\n改派原因：' + reason) : '');
-      if (confirm(confirmText)) {
-        alert('改派流程展示完成。此功能尚未接入案件儲存及機構收案服務，尚未變更管轄單位；所填內容保留於本畫面。');
-      }
-    }
-
-    window.openBatchReassignDialog = openBatchReassignDialog;
-    window.submitBatchReassign = submitBatchReassign;
-
-
 // 全域導出
 window.getCaseSearchViewHtml = getCaseSearchViewHtml;
 window.toggleAllCases = toggleAllCases;
@@ -764,8 +746,7 @@ window.updateSelectedCount = updateSelectedCount;
 window.handleBatchAudit = handleBatchAudit;
 window.setCaseFilingEnabled = setCaseFilingEnabled;
 window.cancelHazardCase = cancelHazardCase;
-window.openBatchReassignDialog = openBatchReassignDialog;
-window.submitBatchReassign = submitBatchReassign;
+window.openInspectionRoute = openInspectionRoute;
 window.searchCasesByCompany = searchCasesByCompany;
 window.applyInspectionCaseFilters = applyInspectionCaseFilters;
 window.downloadInspectionCasesCsv = downloadInspectionCasesCsv;
