@@ -12,6 +12,7 @@
       const data = roleMenuData[roleKey] || roleMenuData.admin;
       currentRole = roleKey;
       window.currentRole = roleKey;
+      inspectionUI.activate(roleKey === 'inspection');
 
       const userDisplayEl = document.getElementById('topUserDisplay') || document.getElementById('dashUsername');
       if (userDisplayEl) userDisplayEl.textContent = data.userName;
@@ -115,6 +116,7 @@
     }
 
     function toggleSidebar() {
+      if (currentRole === 'inspection') return inspectionUI.toggle();
       const sidebar = document.getElementById('appSidebar');
       sidebar.classList.toggle('collapsed');
     }
@@ -124,7 +126,10 @@
     function startCountdown() {
       const timerEl = document.getElementById('clockCountdown') || document.getElementById('dashCountdown');
       if (!timerEl) return;
-      setInterval(() => {
+      clearInterval(window.countdownInterval);
+      if (currentRole === 'inspection') return;
+      window.countdownInterval = setInterval(() => {
+        if (currentRole === 'inspection') return;
         if (remainingSeconds > 0) {
           remainingSeconds--;
           const m = Math.floor(remainingSeconds / 60);
@@ -135,6 +140,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      if (document.getElementById('dashboardView')) return;
       const urlParams = new URLSearchParams(window.location.search);
       const initialRole = urlParams.get('role') || 'inspection';
       setSystemRole(initialRole);

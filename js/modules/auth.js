@@ -149,7 +149,7 @@
       setTimeout(() => {
         btn.disabled = false;
         btn.innerHTML = originalText;
-        showDashboardView('admin');
+        showDashboardView(user.value.trim().toLowerCase() === 'inspection1' ? 'inspection' : 'admin');
         const userEl = document.getElementById('dashUsername');
         if (userEl && user.value.trim()) userEl.textContent = user.value.trim();
       }, 400);
@@ -370,7 +370,9 @@
       });
 
       // 若網址包含 #dashboard 則直接顯示儀錶板
-      if (window.location.hash === '#dashboard') {
+      if (window.location.hash === '#inspection') {
+        showDashboardView('inspection');
+      } else if (window.location.hash === '#dashboard') {
         showDashboardView('系統管理員');
       }
     });
@@ -381,7 +383,7 @@
       document.getElementById('dashboardView').style.display = 'flex';
       document.body.style.overflow = 'hidden';
       document.body.style.borderTop = 'none';
-      window.location.hash = 'dashboard';
+      window.location.hash = targetRoleOrUsername === 'inspection' ? 'inspection' : 'dashboard';
 
       if (targetRoleOrUsername && roleMenuData[targetRoleOrUsername]) {
         setSystemRole(targetRoleOrUsername);

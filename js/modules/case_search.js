@@ -523,7 +523,11 @@
 
 
     function createInspectionCasesCsv(rows) {
-      const content = [
+      const content = rows.some(row => row.displayStatus) ? [
+        ['案件編號', '案件類別', '作業名稱', '事業單位', '作業單位', '所在地區', '作業日起迄', '通報日期', '通報狀態'],
+        ...rows.map(row => [row.id, row.scale ? '一定規模' : '危險作業', row.workName,
+          row.company, row.unit, row.region, row.workRange, row.submitDate, row.displayStatus])
+      ] : [
         ['案件編號', '通報類型', '事業單位', '作業單位', '作業名稱', '所在地區', '作業日起迄', '通報日'],
         ...rows.map(row => [
           row.id, caseTypeNames[row.scale ? 'scale' : 'hazard'], row.company, row.unit,
@@ -538,9 +542,9 @@
       return '\uFEFF' + content.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
     }
 
-    function downloadInspectionCasesCsv() {
+    function downloadInspectionCasesCsv(resultRows) {
       if (window.currentRole !== 'inspection') return;
-      const { rows } = getCaseSearchResult('inspection');
+      const rows = resultRows || getCaseSearchResult('inspection').rows;
       if (!rows.length) return;
 
       const blob = new Blob([createInspectionCasesCsv(rows)], { type: 'text/csv;charset=utf-8' });

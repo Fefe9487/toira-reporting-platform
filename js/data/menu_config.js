@@ -17,16 +17,15 @@
         ]
       },
 
-      // 2. 勞檢機構：通報案件查詢、地方通報網站維護、危評維護 (依需求移除帳號維護，改由頁首個人資料進入)
       inspection: {
-        roleName: "勞檢機構",
-        roleDetail: "勞動檢查機構審查人員",
-        userName: "中區職業安全衛生中心",
-        email: "inspector@osha.gov.tw",
+        roleName: "勞檢單位功能",
+        roleDetail: "",
+        userName: "新北市政府勞動檢查處",
+        email: "inspector@example.com",
         menus: [
           { type: "link", key: "caseSearch", title: "通報案件查詢", icon: "file-text", active: true },
-          { type: "link", key: "localMaintain", title: "地方通報網站維護", icon: "map-pin" },
-          { type: "link", key: "workplaceMaintain", title: "危評維護", icon: "shield-alert" }
+          { type: "link", key: "inspectionProfile", title: "帳號維護", icon: "user" },
+          { type: "link", key: "localMaintain", title: "地方通報網站維護", icon: "map-pin" }
         ]
       },
 

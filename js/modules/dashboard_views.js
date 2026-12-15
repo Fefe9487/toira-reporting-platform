@@ -8,6 +8,7 @@
       const container = document.getElementById('mainWorkspaceCard');
       if (!container) return;
 
+      if (window.currentRole === 'inspection') return inspectionUI.render(container, viewKey);
       switch(viewKey) {
         // --- 6大系統管理功能 ---
         case 'msgTemplate':
